@@ -19,6 +19,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.ElementsIntoSet
 import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Singleton
 
 @Module
@@ -42,6 +43,10 @@ abstract class ExchangesModule {
         /** The items server reads reputations from the review book, never from the exchanges server. */
         @Provides
         fun provideOwnerReputations(book: MockReviewBook): OwnerReputations = OwnerReputations(book::reputations)
+
+        /** The device's time zone, read on each injection: day separators, "Hoy" and the meeting day (7.01). */
+        @Provides
+        fun provideZoneId(): ZoneId = ZoneId.systemDefault()
 
         @Provides
         fun provideExchangeListings(items: MockItemsServer): ExchangeListings = ItemsExchangeListings(items)

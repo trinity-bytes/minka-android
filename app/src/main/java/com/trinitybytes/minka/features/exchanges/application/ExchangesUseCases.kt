@@ -1,7 +1,11 @@
 package com.trinitybytes.minka.features.exchanges.application
 
+import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.core.domain.map
 import com.trinitybytes.minka.features.exchanges.domain.CodeEntry
+import com.trinitybytes.minka.features.exchanges.domain.Exchange
+import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
+import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeThread
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesOutcome
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesRepository
@@ -9,7 +13,9 @@ import com.trinitybytes.minka.features.exchanges.domain.Rating
 import com.trinitybytes.minka.features.exchanges.domain.needsActionCount
 import com.trinitybytes.minka.features.items.domain.Loaded
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -159,4 +165,37 @@ class UnblockPerson @Inject constructor(private val repository: ExchangesReposit
 /** The ids the viewer blocked, so 11.02 offers "Desbloquear" instead of "Bloquear". */
 class GetBlockedPeople @Inject constructor(private val repository: ExchangesRepository) {
     suspend operator fun invoke() = repository.blockedPeople()
+}
+
+/**
+ * 7.05 "Bloquear" from a thread: the exchange ends first ("este intercambio se cancelará"): an accepted one is
+ * cancelled, a pending one rejected (owner) or withdrawn (proposer); then the counterpart is blocked (D8). A
+ * failure to end it leaves the person unblocked.
+ */
+class BlockInExchange @Inject constructor(private val repository: ExchangesRepository) {
+    suspend operator fun invoke(exchange: Exchange): ExchangesOutcome<Unit> {
+        val ended = when {
+            exchange.status.isCoordinating -> repository.cancel(exchange.id)
+            exchange.status != ExchangeStatus.PENDING -> null
+            exchange.viewerRole == ExchangeRole.OWNER -> repository.reject(exchange.id)
+            else -> repository.withdraw(exchange.id)
+        }
+        if (ended is Outcome.Failure) return ended
+        return repository.block(exchange.counterpart.id)
+    }
+}
+
+/**
+ * The unsent text of each chat, kept while the app runs so leaving a thread and coming back finds the draft
+ * (implementation note "draft kept per exchange").
+ */
+@Singleton
+class ChatDrafts @Inject constructor() {
+    private val drafts = ConcurrentHashMap<String, String>()
+
+    operator fun get(exchangeId: String): String = drafts[exchangeId].orEmpty()
+
+    operator fun set(exchangeId: String, text: String) {
+        if (text.isEmpty()) drafts.remove(exchangeId) else drafts[exchangeId] = text
+    }
 }

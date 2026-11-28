@@ -12,6 +12,8 @@ import com.trinitybytes.minka.features.exchanges.domain.ExchangeThread
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesOutcome
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesRepository
+import com.trinitybytes.minka.features.exchanges.domain.Meeting
+import com.trinitybytes.minka.features.exchanges.domain.MeetingState
 import com.trinitybytes.minka.features.exchanges.domain.Message
 import com.trinitybytes.minka.features.exchanges.domain.PendingClose
 import com.trinitybytes.minka.features.exchanges.domain.Party
@@ -21,6 +23,7 @@ import com.trinitybytes.minka.features.exchanges.domain.SafePoint
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.domain.Loaded
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 
 val ANA_PARTY = Party("ana", "Ana Q.")
 val LUCIA_PARTY = Party("lucia", "Lucía M.")
@@ -66,7 +69,7 @@ class FakeExchangesRepository : ExchangesRepository {
         calls += "thread:$id"
         val exchange = exchanges.firstOrNull { it.id == id } ?: return Outcome.Failure(ExchangesError.NotFound)
         return listFailure?.let { Outcome.Failure(it) }
-            ?: Outcome.Success(Loaded(ExchangeThread(exchange, threadMessages), fromCache))
+            ?: Outcome.Success(Loaded(ExchangeThread(exchange, threadMessages + sent), fromCache))
     }
 
     override suspend fun myPendingProposal(listingId: String): ExchangesOutcome<Exchange?> {
@@ -99,22 +102,86 @@ class FakeExchangesRepository : ExchangesRepository {
         return Outcome.Success(exchanges[index])
     }
 
-    override suspend fun withdraw(id: String): ExchangesOutcome<Exchange> = unused()
-    override suspend fun cancel(id: String): ExchangesOutcome<Exchange> = unused()
-    override suspend fun sendMessage(id: String, text: String): ExchangesOutcome<Message.Text> = unused()
-    override suspend fun safePoints(): ExchangesOutcome<List<SafePoint>> = unused()
-    override suspend fun proposeMeeting(id: String, pointId: String, at: Instant): ExchangesOutcome<Exchange> = unused()
-    override suspend fun acceptMeeting(id: String, meetingId: String): ExchangesOutcome<Exchange> = unused()
-    override suspend fun withdrawMeeting(id: String, meetingId: String): ExchangesOutcome<Exchange> = unused()
+    override suspend fun withdraw(id: String) = change("withdraw", id, ExchangeStatus.WITHDRAWN)
+
+    override suspend fun cancel(id: String) = change("cancel", id, ExchangeStatus.CANCELLED)
+
+    /** Messages the fake accepted, in order; [sendFailure] makes the next sends fail. */
+    val sent = mutableListOf<Message.Text>()
+    var sendFailure: ExchangesError? = null
+
+    /** When set, sends wait for it, so a test can see "Enviando". */
+    var sendGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun sendMessage(id: String, text: String): ExchangesOutcome<Message.Text> {
+        calls += "send:$id:$text"
+        sendGate?.await()
+        sendFailure?.let { return Outcome.Failure(it) }
+        val message = Message.Text("srv-${sent.size + 1}", Instant.parse("2026-11-20T10:00:00Z"), viewerRoleOf(id), text)
+        sent += message
+        return Outcome.Success(message)
+    }
+
+    private fun viewerRoleOf(id: String) = exchanges.firstOrNull { it.id == id }?.viewerRole ?: ExchangeRole.OWNER
+
+    var points = listOf(
+        SafePoint("kennedy", "Parque Kennedy", "Miraflores", "Av. Larco 1", "8:00–20:00", "Comisaría a 100 m"),
+        SafePoint("olivar", "Parque El Olivar", "San Isidro", "Av. La República", "6:00–20:00"),
+    )
+
+    override suspend fun safePoints(): ExchangesOutcome<List<SafePoint>> {
+        calls += "safePoints"
+        return actionFailure?.let { Outcome.Failure(it) } ?: Outcome.Success(points)
+    }
+
+    override suspend fun proposeMeeting(id: String, pointId: String, at: Instant): ExchangesOutcome<Exchange> {
+        calls += "proposeMeeting:$id:$pointId:$at"
+        val point = points.first { it.id == pointId }
+        return update(id) {
+            it.copy(
+                status = ExchangeStatus.COORDINATING,
+                meeting = Meeting("meet", point, at, it.viewerRole, MeetingState.PROPOSED),
+            )
+        }
+    }
+
+    override suspend fun acceptMeeting(id: String, meetingId: String): ExchangesOutcome<Exchange> {
+        calls += "acceptMeeting:$id:$meetingId"
+        return update(id) {
+            it.copy(status = ExchangeStatus.MEETING_FIXED, meeting = it.meeting?.copy(state = MeetingState.ACCEPTED))
+        }
+    }
+
+    override suspend fun withdrawMeeting(id: String, meetingId: String): ExchangesOutcome<Exchange> {
+        calls += "withdrawMeeting:$id:$meetingId"
+        return update(id) { it.copy(meeting = it.meeting?.copy(state = MeetingState.WITHDRAWN)) }
+    }
+
+    private fun update(id: String, transform: (Exchange) -> Exchange): ExchangesOutcome<Exchange> {
+        actionFailure?.let { return Outcome.Failure(it) }
+        val index = exchanges.indexOfFirst { it.id == id }
+        if (index < 0) return Outcome.Failure(ExchangesError.NotFound)
+        exchanges[index] = transform(exchanges[index])
+        return Outcome.Success(exchanges[index])
+    }
+
     override suspend fun closingCode(id: String): ExchangesOutcome<ClosingCode> = unused()
     override suspend fun confirmClose(id: String, entry: CodeEntry?): ExchangesOutcome<CloseResult> = unused()
     override suspend fun pendingCloses(): List<PendingClose> = unused()
     override suspend fun syncPendingCloses(): List<PendingClose> = unused()
     override suspend fun rate(id: String, rating: Rating): ExchangesOutcome<Exchange> = unused()
     override suspend fun reviewsOf(personId: String): ExchangesOutcome<Reviews> = unused()
-    override suspend fun block(personId: String): ExchangesOutcome<Unit> = unused()
-    override suspend fun unblock(personId: String): ExchangesOutcome<Unit> = unused()
+    override suspend fun block(personId: String): ExchangesOutcome<Unit> = setBlocked("block", personId, true)
+
+    override suspend fun unblock(personId: String): ExchangesOutcome<Unit> = setBlocked("unblock", personId, false)
+
+    private fun setBlocked(call: String, personId: String, blocked: Boolean): ExchangesOutcome<Unit> {
+        calls += "$call:$personId"
+        actionFailure?.let { return Outcome.Failure(it) }
+        exchanges.replaceAll { if (it.counterpart.id == personId) it.copy(blockedByViewer = blocked) else it }
+        return Outcome.Success(Unit)
+    }
     override suspend fun blockedPeople(): ExchangesOutcome<Set<String>> = unused()
 
-    private fun unused(): Nothing = error("The presentation of T2 never calls this")
+    private fun unused(): Nothing = error("The presentation never calls this")
 }

@@ -119,4 +119,139 @@
         <item quantity="one">%d intercambio</item>
         <item quantity="other">%d intercambios</item>
     </plurals>
+    <!-- Thread, chat and coordination: 6.08–6.10, 6.16, 6.29–6.40, 7.01–7.08 (finding 15). -->
+    <string name="thread_more">Más opciones</string>
+    <string name="thread_menu_profile">Ver perfil de %1$s</string>
+    <string name="thread_menu_withdraw">Retirar propuesta</string>
+    <string name="thread_menu_cancel">Cancelar intercambio</string>
+    <string name="thread_menu_block">Bloquear</string>
+    <string name="thread_menu_unblock">Desbloquear</string>
+    <string name="thread_today">Hoy</string>
+    <string name="thread_yesterday">Ayer</string>
+    <string name="thread_read">Leído</string>
+    <string name="thread_sending">Enviando</string>
+    <string name="thread_failed">No enviado. Toca el mensaje para reintentar o eliminar.</string>
+    <string name="thread_failed_retry">Reintentar</string>
+    <string name="thread_failed_delete">Eliminar</string>
+    <string name="thread_message_mine">Tú, %1$s: %2$s</string>
+    <string name="thread_message_theirs">%1$s, %2$s: %3$s</string>
+    <string name="thread_new_message">Mensaje de %1$s: %2$s</string>
+    <string name="thread_composer_placeholder">Escribe un mensaje</string>
+    <string name="thread_templates">Plantillas</string>
+    <string name="thread_send">Enviar</string>
+    <string name="thread_empty_title">Saluda a %1$s y propón un punto de encuentro</string>
+    <string name="thread_empty_title_meeting">Saluda a %1$s</string>
+    <string name="thread_empty_body">Por tu seguridad, Mink\'a nunca muestra tu teléfono ni tu correo.</string>
+    <string name="thread_empty_pill">Sin teléfonos ni correos</string>
+    <string name="thread_warning_phone">Parece un número de teléfono</string>
+    <string name="thread_warning_email">Parece un correo electrónico</string>
+    <string name="thread_warning_body">Por tu seguridad, coordina por este chat. Puedes enviarlo igual.</string>
+
+    <!-- Quick templates, 7.02. -->
+    <string name="template_place">Proponer lugar</string>
+    <string name="template_place_body">Comparte un punto seguro cercano</string>
+    <string name="template_time">Proponer hora</string>
+    <string name="template_time_body">Elige día y hora del encuentro</string>
+    <string name="template_confirm">Confirmar encuentro</string>
+    <string name="template_confirm_body">Fija el lugar y la hora acordados</string>
+    <string name="template_confirm_text">Confirmo el encuentro. ¡Nos vemos!</string>
+    <string name="template_cancel">Cancelar encuentro</string>
+    <string name="template_cancel_body">Avisa con tiempo a %1$s</string>
+    <string name="template_cancel_text">No podré llegar al encuentro. ¿Lo cambiamos?</string>
+    <string name="template_on_my_way">Llego en 10 min</string>
+    <string name="template_on_my_way_body">Avisa que vas en camino</string>
+    <string name="template_on_my_way_text">Llego en 10 min.</string>
+
+    <!-- System notices in the thread. -->
+    <string name="event_accepted_mine">Aceptaste la propuesta</string>
+    <string name="event_accepted_theirs">%1$s aceptó tu propuesta</string>
+    <string name="event_auto_declined">%1$s aceptó otra propuesta</string>
+    <string name="event_rejected_mine">Rechazaste la propuesta</string>
+    <string name="event_rejected_theirs">%1$s rechazó tu propuesta</string>
+    <string name="event_withdrawn_mine">Retiraste tu propuesta</string>
+    <string name="event_withdrawn_theirs">%1$s retiró su propuesta</string>
+    <string name="event_expired_proposer">Venció: %1$s no respondió en 7 días</string>
+    <string name="event_expired_owner">Venció: no respondiste en 7 días</string>
+    <string name="event_cancelled_mine">Cancelaste el intercambio</string>
+    <string name="event_cancelled_theirs">%1$s canceló el intercambio</string>
+    <string name="event_meeting_accepted_mine">Aceptaste el encuentro</string>
+    <string name="event_meeting_accepted_theirs">%1$s aceptó el encuentro</string>
+    <string name="event_meeting_withdrawn_mine">Retiraste tu propuesta de encuentro</string>
+    <string name="event_meeting_withdrawn_theirs">%1$s retiró su propuesta de encuentro</string>
+    <string name="event_close_confirmed_mine">Confirmaste el cierre</string>
+    <string name="event_close_confirmed_theirs">%1$s confirmó el cierre</string>
+    <string name="event_completed">Intercambio completado</string>
+    <string name="thread_blocked_pill">Bloqueaste a %1$s</string>
+    <string name="thread_reserved_title">Tu %1$s quedó Reservada</string>
+    <string name="thread_reserved_body">Nadie más puede proponer por ella mientras coordinan. Las otras propuestas se rechazaron con un aviso.</string>
+    <string name="thread_accepted_body">Tus publicaciones ofrecidas quedaron Reservadas mientras coordinan.</string>
+    <string name="thread_offered_still_active">Tus publicaciones ofrecidas siguen Activas.</string>
+    <string name="thread_listing_active_again">Tu %1$s volvió a estar Activa.</string>
+    <string name="thread_listings_active_again">Tus publicaciones volvieron a estar Activas.</string>
+    <string name="thread_badge_active">Activa</string>
+    <string name="thread_find_similar">Ver objetos similares</string>
+    <string name="thread_view_my_listing">Ver mi publicación</string>
+    <string name="thread_withdrawn_snackbar">Retiraste tu propuesta</string>
+    <string name="thread_blocked_notice">%1$s no puede escribirte ni proponerte intercambios, y no verás sus publicaciones.</string>
+    <string name="thread_blocked_by_other">No puedes escribir en este intercambio.</string>
+    <string name="thread_unblock">Desbloquear</string>
+
+    <!-- Cancel and block dialogs, 6.40 and 7.05. -->
+    <string name="cancel_dialog_title">¿Cancelar el intercambio?</string>
+    <string name="cancel_dialog_body_one">%1$s recibirá un aviso y tu %2$s volverá a estar activa.</string>
+    <string name="cancel_dialog_body_many">%1$s recibirá un aviso y tus publicaciones volverán a estar activas.</string>
+    <string name="cancel_dialog_back">Volver</string>
+    <string name="cancel_dialog_confirm">Cancelar intercambio</string>
+    <string name="block_dialog_title">¿Bloquear a %1$s?</string>
+    <string name="block_dialog_body_ending">No podrá escribirte ni proponerte intercambios, y este intercambio se cancelará.</string>
+    <string name="block_dialog_body">No podrá escribirte ni proponerte intercambios.</string>
+    <string name="block_dialog_dismiss">Cancelar</string>
+    <string name="block_dialog_confirm">Bloquear</string>
+
+    <!-- Meeting: 6.09, 6.10, 6.34–6.37. -->
+    <string name="meeting_proposes">%1$s propone</string>
+    <string name="meeting_you_propose">Tú propones</string>
+    <string name="meeting_title">%1$s · %2$s</string>
+    <string name="meeting_place_line">%1$s · punto seguro</string>
+    <string name="meeting_fixed_line">%1$s · punto seguro · abierto %2$s</string>
+    <string name="meeting_fixed_line_always">%1$s · punto seguro · abierto 24 h</string>
+    <string name="meeting_change">Cambiar</string>
+    <string name="meeting_accept">Aceptar</string>
+    <string name="meeting_waiting">Esperando respuesta de %1$s</string>
+    <string name="meeting_withdraw">Retirar</string>
+    <string name="meeting_close">Cerrar el intercambio</string>
+    <string name="points_title">Elige un punto seguro</string>
+    <string name="points_suggested">Sugeridos</string>
+    <string name="points_near">Cerca de %1$s</string>
+    <string name="points_safe">Seguro</string>
+    <string name="points_row_meta">%1$s · %2$s · %3$s</string>
+    <string name="points_row_meta_short">%1$s · %2$s</string>
+    <string name="points_hours_note">Fuera de horario te sugerimos otro punto abierto.</string>
+    <string name="points_confirm">Proponer este punto</string>
+    <string name="points_loading">Cargando puntos seguros</string>
+    <string name="when_title">¿Cuándo se ven?</string>
+    <string name="when_day">Día</string>
+    <string name="when_hour">Hora</string>
+    <string name="when_today">Hoy</string>
+    <string name="when_tomorrow">Mañana</string>
+    <string name="when_opens">%1$s abre de %2$s a %3$s.</string>
+    <string name="when_opens_always">%1$s abre las 24 horas.</string>
+    <string name="when_other_time">Otra hora</string>
+    <string name="when_propose">Proponer %1$s</string>
+    <string name="when_pick_time">Elige la hora</string>
+    <string name="when_pick_cancel">Cancelar</string>
+    <string name="when_pick_ok">Aceptar</string>
+    <string name="when_pick_keyboard">Escribir la hora</string>
+    <string name="when_pick_dial">Elegir en el reloj</string>
+    <string name="when_closed_at">%1$s está cerrado a esa hora.</string>
+
+    <!-- Closing entry, 6.38 (the screens are T4). -->
+    <string name="close_sheet_title">Cerrar el intercambio</string>
+    <string name="close_sheet_body">Uno muestra su código y el otro lo escanea. Al final, los dos confirman.</string>
+    <string name="close_show_code">Mostrar mi código</string>
+    <string name="close_show_code_body">%1$s lo escanea con su teléfono</string>
+    <string name="close_scan">Escanear el de %1$s</string>
+    <string name="close_scan_body">Abre el lector de códigos</string>
+    <string name="close_type">Escribir el código</string>
+    <string name="close_type_body">Si no se puede escanear, escribe el de %1$s</string>
 </resources>

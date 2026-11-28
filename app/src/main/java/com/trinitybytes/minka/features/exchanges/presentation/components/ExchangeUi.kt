@@ -145,3 +145,6 @@ fun RowTime.text(): String = when (this) {
     is RowTime.Weekday -> text
     is RowTime.Date -> text
 }
+
+/** "Lucía" from "Lucía M.": how the copy names the counterpart in sentences (6.29, 6.40, 7.05). */
+fun firstName(name: String): String = name.trim().substringBefore(' ').ifEmpty { name }

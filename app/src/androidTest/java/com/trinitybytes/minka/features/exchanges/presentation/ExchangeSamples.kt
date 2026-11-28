@@ -34,3 +34,31 @@ fun exchange(
         unreadCount = unreadCount,
     )
 }
+
+/** Saturday 5 Dec 2026, 10:30 in Lima: the "now" of the thread samples. */
+val SampleZone: java.time.ZoneId = java.time.ZoneId.of("America/Lima")
+val SampleNow: java.time.ZonedDateTime = java.time.ZonedDateTime.of(2026, 12, 5, 10, 30, 0, 0, SampleZone)
+
+/** A loaded thread as the ViewModel would present it, with the chat rows built the same way. */
+fun threadState(
+    exchange: Exchange,
+    messages: List<com.trinitybytes.minka.features.exchanges.domain.Message> = emptyList(),
+    outgoing: List<com.trinitybytes.minka.features.exchanges.domain.OutgoingMessage> = emptyList(),
+    readAt: Instant? = null,
+    draft: String = "",
+) = com.trinitybytes.minka.features.exchanges.presentation.thread.ThreadUiState(
+    loading = false,
+    thread = com.trinitybytes.minka.features.exchanges.domain.ExchangeThread(exchange, messages, readAt),
+    draft = draft,
+    timeline = com.trinitybytes.minka.features.exchanges.presentation.thread.chatTimeline(
+        messages, outgoing, exchange.viewerRole, readAt, SampleZone,
+    ),
+    suggestions = com.trinitybytes.minka.features.exchanges.presentation.thread.chatSuggestions(
+        exchange, SampleNow.toLocalDate(), SampleZone, draft,
+    ),
+    templates = com.trinitybytes.minka.features.exchanges.presentation.thread.chatTemplates(
+        exchange, SampleNow.toLocalDate(), SampleZone,
+    ),
+    contactWarning = com.trinitybytes.minka.features.exchanges.domain.ContactData.detect(draft),
+    now = SampleNow,
+)

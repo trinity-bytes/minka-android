@@ -30,8 +30,14 @@ data class PartyDto(val id: String, val name: String, val reputation: Reputation
 }
 
 @Serializable
-data class ExchangeListingDto(val id: String, val title: String, val cover: String, val status: String? = null) {
-    fun toDomain() = ExchangeListing(id, title, cover, status?.let(ListingStatus::valueOf))
+data class ExchangeListingDto(
+    val id: String,
+    val title: String,
+    val cover: String,
+    val status: String? = null,
+    val district: String? = null,
+) {
+    fun toDomain() = ExchangeListing(id, title, cover, status?.let(ListingStatus::valueOf), district)
 }
 
 @Serializable

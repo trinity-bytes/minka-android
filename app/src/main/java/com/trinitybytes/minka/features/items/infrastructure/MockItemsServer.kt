@@ -43,6 +43,8 @@ data class TradedListing(
     val title: String,
     val cover: String,
     val status: ListingStatus,
+    /** Where the exchange happens, for "Cerca de …" in 6.09; empty when unknown. */
+    val district: String = "",
 )
 
 /**
@@ -77,6 +79,7 @@ class MockItemsServer(
                 title = item.draft.title,
                 cover = item.draft.photos.firstOrNull().orEmpty(),
                 status = ListingStatus.valueOf(item.status.name),
+                district = item.draft.district,
             )
         }
     }

@@ -15,14 +15,12 @@ import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
-import com.trinitybytes.minka.features.exchanges.domain.ExchangeThread
 import com.trinitybytes.minka.features.exchanges.domain.Message
 import com.trinitybytes.minka.features.exchanges.presentation.components.ExchangeStep
 import com.trinitybytes.minka.features.exchanges.presentation.components.ExchangeStepper
 import com.trinitybytes.minka.features.exchanges.presentation.components.StepperState
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ExchangeThreadContent
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ThreadActions
-import com.trinitybytes.minka.features.exchanges.presentation.thread.ThreadUiState
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,8 +35,8 @@ class ExchangeThreadContentTest {
 
     private fun show(exchange: Exchange, actions: ThreadActions) {
         val message = Message.Text("m1", Instant.EPOCH, ExchangeRole.PROPOSER, "¿Te sirve mi mesa?")
-        val state = ThreadUiState(loading = false, thread = ExchangeThread(exchange, listOf(message)))
-        compose.setContent { MinkaTheme { ExchangeThreadContent(state, actions, SnackbarHostState()) } }
+        val state = threadState(exchange, listOf(message))
+        compose.setContent { MinkaTheme { ExchangeThreadContent(state, actions, SnackbarHostState(), SampleZone) } }
     }
 
     @Test fun theOwnerAcceptsRejectsAndOpensWhatIsOffered() {
@@ -58,7 +56,8 @@ class ExchangeThreadContentTest {
         compose.onNodeWithText("Nueva").assertIsDisplayed()
         compose.onNodeWithContentDescription("Paso 1 de 4: Propuesta").assertIsDisplayed()
         compose.onNodeWithText("Te ofrece").assertIsDisplayed()
-        compose.onNodeWithText("¿Te sirve mi mesa?").assertIsDisplayed()
+        // A bubble reads as one sentence to TalkBack: who, when and what (7.01).
+        compose.onNodeWithContentDescription("Lucía, 19:00: ¿Te sirve mi mesa?").assertIsDisplayed()
 
         compose.onNodeWithText("Mesa").performClick()
         assertEquals(listOf("table-ex"), opened)

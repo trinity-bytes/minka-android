@@ -115,6 +115,8 @@ data class ExchangeListing(
     val title: String,
     val cover: String,
     val status: ListingStatus?,
+    /** Where it is offered; with the counterpart's listings it tells "Cerca de …" in 6.09. */
+    val district: String? = null,
 )
 
 /** Where the two can meet: the catalog of safe points of 6.09 (finding 20, no map). */
@@ -183,6 +185,11 @@ data class Exchange(
     val expiresAt: Instant get() = createdAt.plus(PROPOSAL_LIFETIME)
 
     val isBlocked: Boolean get() = blockedByViewer || blockedByCounterpart
+
+    /** The district of the counterpart's listings, for the "Cerca de …" safe points (6.09); null if unknown. */
+    val counterpartDistrict: String?
+        get() = (if (viewerRole == ExchangeRole.OWNER) offered else listOf(requested))
+            .firstNotNullOfOrNull { it.district?.takeIf(String::isNotBlank) }
 
     /** The thread shows no composer: the exchange ended or one of the two blocked the other (D8). */
     val isReadOnly: Boolean get() = isBlocked || status.isFinal

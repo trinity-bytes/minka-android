@@ -631,7 +631,13 @@ private class Context(
 private fun TradedListing.toRef() = StoredListingRef(id, title, cover)
 
 private fun StoredListingRef.toDto(live: TradedListing?) =
-    ExchangeListingDto(id, live?.title ?: title, live?.cover ?: cover, live?.status?.name)
+    ExchangeListingDto(
+        id,
+        live?.title ?: title,
+        live?.cover ?: cover,
+        live?.status?.name,
+        live?.district?.takeIf { it.isNotEmpty() },
+    )
 
 internal fun StoredMessage.toDto() = MessageDto(id, sentAt, author?.name, text, event?.name, by?.name)
 

@@ -8,53 +8,90 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.EventBusy
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trinitybytes.minka.R
+import com.trinitybytes.minka.core.designsystem.component.MinkaBottomSheet
 import com.trinitybytes.minka.core.designsystem.component.MinkaButton
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonSize
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonStyle
+import com.trinitybytes.minka.core.designsystem.component.MinkaDialog
 import com.trinitybytes.minka.core.designsystem.component.MinkaLoadErrorScreen
 import com.trinitybytes.minka.core.designsystem.component.MinkaLoadingIndicator
+import com.trinitybytes.minka.core.designsystem.component.MinkaMessageEffect
 import com.trinitybytes.minka.core.designsystem.component.MinkaOfflineScreen
 import com.trinitybytes.minka.core.designsystem.component.MinkaSnackbarHost
 import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
+import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeListing
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
+import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
-import com.trinitybytes.minka.features.exchanges.domain.Message
+import com.trinitybytes.minka.features.exchanges.domain.MeetingState
 import com.trinitybytes.minka.features.exchanges.presentation.ExchangeThreadRoute
 import com.trinitybytes.minka.features.exchanges.presentation.components.ExchangeThreadHeader
+import com.trinitybytes.minka.features.exchanges.presentation.components.firstName
+import com.trinitybytes.minka.features.exchanges.presentation.components.inSentence
+import com.trinitybytes.minka.features.exchanges.presentation.components.viewerGives
+import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.presentation.component.ListingPhoto
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 /** What the thread can ask for; the stateless content receives it instead of a ViewModel. */
@@ -65,13 +102,40 @@ data class ThreadActions(
     /** "Rechazar": the list sends it after its undo snackbar (6.26). */
     val onReject: (Exchange) -> Unit = {},
     val onRetry: () -> Unit = {},
+    /** "Ver perfil de Lucía" (6.39). */
+    val onOpenProfile: (String) -> Unit = {},
+    /** "Ver objetos similares" after a rejection or expiry (6.30, 6.33). */
+    val onFindSimilar: () -> Unit = {},
+    /** The three ways in to closing from 6.38 (T4 screens), with the exchange id. */
+    val onShowCode: (String) -> Unit = {},
+    val onScanCode: (String) -> Unit = {},
+    val onTypeCode: (String) -> Unit = {},
+    val onDraftChange: (String) -> Unit = {},
+    val onSend: () -> Unit = {},
+    val onRetrySend: (String) -> Unit = {},
+    val onDeleteFailed: (String) -> Unit = {},
+    val onWithdraw: () -> Unit = {},
+    val onUndoWithdraw: () -> Unit = {},
+    val onCancel: () -> Unit = {},
+    val onBlock: () -> Unit = {},
+    val onUnblock: () -> Unit = {},
+    val onPlanPlace: () -> Unit = {},
+    val onPlanTime: () -> Unit = {},
+    val onChangeMeeting: () -> Unit = {},
+    val onAcceptMeeting: () -> Unit = {},
+    val onWithdrawMeeting: () -> Unit = {},
+    val onNearOnly: (Boolean) -> Unit = {},
+    val onSelectPoint: (String) -> Unit = {},
+    val onConfirmPoint: () -> Unit = {},
+    val onSelectDay: (LocalDate) -> Unit = {},
+    val onSelectTime: (LocalTime) -> Unit = {},
+    val onProposeMeeting: () -> Unit = {},
+    val onClosePlanner: () -> Unit = {},
 )
 
 /**
- * The exchange thread (finding 15). T2 builds 6.07, the received proposal: header and stepper, what the other
- * person offers (each item opens its 4.01 detail), the messages, and "Rechazar" / "Aceptar".
- * TODO(T3): the chat composer, coordination, the overflow menu and the other thread states replace the
- * read-only message list below.
+ * The exchange thread (finding 15): one screen per exchange with the header, the stepper, the chat and the
+ * coordination. It polls only while resumed (D10).
  */
 @Composable
 fun ExchangeThreadScreen(
@@ -81,32 +145,57 @@ fun ExchangeThreadScreen(
         creationCallback = { it.create(route) },
     ),
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val failed = stringResource(R.string.exchanges_action_failed)
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
-            ThreadEvent.AcceptFailed -> scope.launch { snackbar.showSnackbar(failed) }
+            ThreadEvent.ActionFailed -> scope.launch { snackbar.showSnackbar(failed) }
         }
     }
     ExchangeThreadContent(
         state = state,
-        actions = actions.copy(onAccept = viewModel::accept, onRetry = viewModel::retry),
+        actions = actions.copy(
+            onAccept = viewModel::accept,
+            onRetry = viewModel::retry,
+            onDraftChange = viewModel::onDraftChange,
+            onSend = viewModel::send,
+            onRetrySend = viewModel::retrySend,
+            onDeleteFailed = viewModel::deleteFailed,
+            onWithdraw = viewModel::withdraw,
+            onUndoWithdraw = viewModel::undoWithdraw,
+            onCancel = viewModel::cancel,
+            onBlock = viewModel::block,
+            onUnblock = viewModel::unblock,
+            onPlanPlace = viewModel::planPlace,
+            onPlanTime = viewModel::planTime,
+            onChangeMeeting = viewModel::changeMeeting,
+            onAcceptMeeting = viewModel::acceptMeetingNow,
+            onWithdrawMeeting = viewModel::withdrawMeetingNow,
+            onNearOnly = viewModel::showNearOnly,
+            onSelectPoint = viewModel::selectPoint,
+            onConfirmPoint = viewModel::confirmPoint,
+            onSelectDay = viewModel::selectDay,
+            onSelectTime = viewModel::selectTime,
+            onProposeMeeting = viewModel::proposeMeetingNow,
+            onClosePlanner = viewModel::closePlanner,
+        ),
         snackbar = snackbar,
     )
 }
 
 @Composable
-fun ExchangeThreadContent(state: ThreadUiState, actions: ThreadActions, snackbar: SnackbarHostState) {
+fun ExchangeThreadContent(
+    state: ThreadUiState,
+    actions: ThreadActions,
+    snackbar: SnackbarHostState,
+    zone: ZoneId = ZoneId.systemDefault(),
+) {
     val exchange = state.exchange
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when {
-            exchange != null -> Column(Modifier.fillMaxSize()) {
-                ExchangeThreadHeader(exchange, actions.onOpenListing, onBack = actions.onBack)
-                ThreadBody(state, exchange, actions, Modifier.weight(1f))
-                if (state.canAnswer) AnswerBar(state.acting, actions.onAccept) { actions.onReject(exchange) }
-            }
+            exchange != null -> ThreadLayout(state, exchange, actions, zone)
             state.loading -> {
                 val loading = stringResource(R.string.thread_loading)
                 MinkaLoadingIndicator(Modifier.align(Alignment.Center).semantics { contentDescription = loading })
@@ -115,33 +204,425 @@ fun ExchangeThreadContent(state: ThreadUiState, actions: ThreadActions, snackbar
                 MinkaOfflineScreen(onBack = actions.onBack, onRetry = actions.onRetry)
             else -> MinkaLoadErrorScreen(onBack = actions.onBack, onRetry = actions.onRetry)
         }
-        MinkaSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        MinkaSnackbarHost(
+            snackbar,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)),
+        )
+    }
+    MinkaMessageEffect(
+        hostState = snackbar,
+        message = state.withdrawing.takeIf { it },
+        text = stringResource(R.string.thread_withdrawn_snackbar),
+        actionLabel = stringResource(R.string.exchanges_undo),
+        onShown = {},
+        onAction = actions.onUndoWithdraw,
+    )
+}
+
+@Composable
+private fun ThreadLayout(state: ThreadUiState, exchange: Exchange, actions: ThreadActions, zone: ZoneId) {
+    val name = firstName(exchange.counterpart.name)
+    var asking by rememberSaveable { mutableStateOf<ThreadDialog?>(null) }
+    var templatesOpen by rememberSaveable { mutableStateOf(false) }
+    var closingOpen by rememberSaveable { mutableStateOf(false) }
+    val planner = state.planner
+    if (planner?.step == PlannerStep.POINT) {
+        SafePointsScreen(
+            points = state.safePoints,
+            planner = planner,
+            counterpart = name,
+            counterpartDistrict = exchange.counterpartDistrict,
+            onBack = actions.onClosePlanner,
+            onNearOnly = actions.onNearOnly,
+            onSelect = actions.onSelectPoint,
+            onConfirm = actions.onConfirmPoint,
+        )
+        return
+    }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)),
+    ) {
+        ExchangeThreadHeader(exchange, actions.onOpenListing, onBack = actions.onBack) {
+            ThreadMenu(state, exchange, name, actions, onAsk = { asking = it })
+        }
+        val meeting = exchange.meeting
+        if (state.meetingFixed && meeting != null) PinnedMeeting(meeting, zone)
+        if ((state.meetingToAnswer || state.meetingWaiting) && meeting != null) {
+            MeetingCard(
+                meeting = meeting,
+                counterpart = name,
+                toAnswer = state.meetingToAnswer,
+                acting = state.acting,
+                zone = zone,
+                onChange = actions.onChangeMeeting,
+                onAccept = actions.onAcceptMeeting,
+                onWithdraw = actions.onWithdrawMeeting,
+            )
+        }
+        ChatList(state, exchange, actions, zone, Modifier.weight(1f))
+        BottomArea(state, exchange, name, actions, onTemplates = { templatesOpen = true }, onClose = { closingOpen = true })
+    }
+    if (planner?.step == PlannerStep.TIME) {
+        val point = state.plannerPoint
+        val now = state.now
+        if (point != null && now != null) {
+            WhenSheet(
+                point = point,
+                planner = planner,
+                now = now,
+                canPropose = state.canProposeMeeting,
+                onDismiss = actions.onClosePlanner,
+                onDay = actions.onSelectDay,
+                onTime = actions.onSelectTime,
+                onPropose = actions.onProposeMeeting,
+            )
+        }
+    }
+    if (templatesOpen) {
+        TemplatesSheet(state.templates, name, onDismiss = { templatesOpen = false }) { template, text ->
+            templatesOpen = false
+            useTemplate(template, text, state.draft, actions)
+        }
+    }
+    if (closingOpen) {
+        ClosingSheet(
+            counterpart = name,
+            onDismiss = { closingOpen = false },
+            onShowCode = { closingOpen = false; actions.onShowCode(exchange.id) },
+            onScan = { closingOpen = false; actions.onScanCode(exchange.id) },
+            onType = { closingOpen = false; actions.onTypeCode(exchange.id) },
+        )
+    }
+    when (asking) {
+        ThreadDialog.CANCEL -> CancelDialog(exchange, name, onDismiss = { asking = null }) {
+            asking = null
+            actions.onCancel()
+        }
+        ThreadDialog.BLOCK -> BlockDialog(exchange, name, onDismiss = { asking = null }) {
+            asking = null
+            actions.onBlock()
+        }
+        null -> Unit
+    }
+}
+
+private fun useTemplate(template: ChatTemplate, text: String?, draft: String, actions: ThreadActions) {
+    when (template) {
+        ChatTemplate.PROPOSE_PLACE -> actions.onPlanPlace()
+        ChatTemplate.PROPOSE_TIME -> actions.onPlanTime()
+        else -> if (text != null) actions.onDraftChange(if (draft.isBlank()) text else "$draft $text")
+    }
+}
+
+/** The two confirmations the thread asks for. */
+enum class ThreadDialog {
+    CANCEL,
+    BLOCK,
+}
+
+/** 6.31 and 6.39 (findings 9, 13, D8): the overflow of the thread header. */
+@Composable
+private fun ThreadMenu(
+    state: ThreadUiState,
+    exchange: Exchange,
+    name: String,
+    actions: ThreadActions,
+    onAsk: (ThreadDialog) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.thread_more))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.thread_menu_profile, name)) },
+                leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    actions.onOpenProfile(exchange.counterpart.id)
+                },
+            )
+            if (state.canWithdraw) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.thread_menu_withdraw)) },
+                    leadingIcon = { Icon(Icons.Rounded.Undo, contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        actions.onWithdraw()
+                    },
+                )
+            }
+            if (state.canCancel) {
+                val error = MaterialTheme.colorScheme.error
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.thread_menu_cancel), color = error) },
+                    leadingIcon = { Icon(Icons.Rounded.EventBusy, contentDescription = null, tint = error) },
+                    onClick = {
+                        expanded = false
+                        onAsk(ThreadDialog.CANCEL)
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            if (exchange.blockedByViewer) R.string.thread_menu_unblock else R.string.thread_menu_block,
+                        ),
+                    )
+                },
+                leadingIcon = { Icon(Icons.Rounded.Block, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    if (exchange.blockedByViewer) actions.onUnblock() else onAsk(ThreadDialog.BLOCK)
+                },
+            )
+        }
+    }
+}
+
+/** 6.40 (finding 13): cancelling notifies the other person and frees the listings, so it asks first. */
+@Composable
+private fun CancelDialog(exchange: Exchange, name: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val gives = exchange.viewerGives
+    MinkaDialog(
+        title = stringResource(R.string.cancel_dialog_title),
+        text = if (gives.size == 1) {
+            stringResource(R.string.cancel_dialog_body_one, name, inSentence(gives.single().title))
+        } else {
+            stringResource(R.string.cancel_dialog_body_many, name)
+        },
+        confirmText = stringResource(R.string.cancel_dialog_confirm),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        dismissText = stringResource(R.string.cancel_dialog_back),
+        confirmStyle = MinkaButtonStyle.Destructive,
+    )
+}
+
+/** 7.05 (finding 33): two actions, "Bloquear" destructive; reports are post-MVP. */
+@Composable
+private fun BlockDialog(exchange: Exchange, name: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    MinkaDialog(
+        title = stringResource(R.string.block_dialog_title, name),
+        text = stringResource(
+            if (exchange.status.isFinal) R.string.block_dialog_body else R.string.block_dialog_body_ending,
+        ),
+        confirmText = stringResource(R.string.block_dialog_confirm),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        dismissText = stringResource(R.string.block_dialog_dismiss),
+        confirmStyle = MinkaButtonStyle.Destructive,
+    )
+}
+
+/** 7.02: "+" is the only way in to the templates; whole rows, no chevrons (finding 32). */
+@Composable
+private fun TemplatesSheet(
+    templates: List<ChatTemplate>,
+    name: String,
+    onDismiss: () -> Unit,
+    onPick: (ChatTemplate, String?) -> Unit,
+) {
+    MinkaBottomSheet(
+        title = stringResource(R.string.thread_templates),
+        onDismiss = onDismiss,
+    ) {
+        templates.forEach { template ->
+            val text = template.draftText()
+            SheetRow(template.icon, template.title(), template.body(name)) { onPick(template, text) }
+        }
+    }
+}
+
+private val ChatTemplate.icon
+    get() = when (this) {
+        ChatTemplate.PROPOSE_PLACE -> Icons.Rounded.Place
+        ChatTemplate.PROPOSE_TIME -> Icons.Rounded.Schedule
+        ChatTemplate.CONFIRM_MEETING -> Icons.Rounded.EventAvailable
+        ChatTemplate.CANCEL_MEETING -> Icons.Rounded.EventBusy
+        ChatTemplate.ON_MY_WAY -> Icons.AutoMirrored.Rounded.DirectionsWalk
+    }
+
+/**
+ * The messages, newest at the bottom: a reversed list with stable keys (implementation note). It follows new
+ * messages while the person is at the bottom and announces the counterpart's new ones politely to TalkBack.
+ */
+@Composable
+private fun ChatList(state: ThreadUiState, exchange: Exchange, actions: ThreadActions, zone: ZoneId, modifier: Modifier) {
+    val listState = rememberLazyListState()
+    val today = state.now?.toLocalDate() ?: LocalDate.now(zone)
+    val name = firstName(exchange.counterpart.name)
+    val items = state.timeline.asReversed()
+    val newestKey = items.firstOrNull()?.key
+    LaunchedEffect(newestKey) {
+        if (listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0)
+    }
+    val showsEmpty = state.canCompose && items.none { it is ChatItem.Text || it is ChatItem.Outgoing }
+    val pending = exchange.status == ExchangeStatus.PENDING && !state.withdrawing
+    Box(modifier.fillMaxWidth()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = listState,
+            reverseLayout = true,
+            contentPadding = PaddingValues(vertical = MinkaSpacing.s8),
+            verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
+        ) {
+            if (exchange.blockedByViewer) {
+                item(key = "blocked", contentType = "pill") { BlockedPill(name) }
+            }
+            if (endedWithListingsNote(exchange)) {
+                item(key = "listings-note", contentType = "note") { ListingsNote(exchange) }
+            }
+            items(items, key = { it.key }, contentType = { it::class.simpleName }) { item ->
+                when (item) {
+                    is ChatItem.Day -> CenterPill(dayText(item.day, today))
+                    is ChatItem.Text -> TextBubble(item.message, item.mine, name, zone)
+                    is ChatItem.System -> SystemNotice(item.message, exchange)
+                    ChatItem.Read -> ReadMarker()
+                    is ChatItem.Outgoing -> OutgoingBubble(item.message, actions.onRetrySend, actions.onDeleteFailed)
+                }
+            }
+            if (showsEmpty && !pending) {
+                // A proposed or fixed meeting already answers "propón un punto de encuentro".
+                val meetingOnTheTable = exchange.meeting?.let { it.state != MeetingState.WITHDRAWN } == true
+                item(key = "empty", contentType = "empty") { EmptyChat(name, meetingOnTheTable) }
+            }
+            if (pending) {
+                items(exchange.offered.asReversed(), key = { "offered-${it.id}" }, contentType = { "offered" }) {
+                    OfferedRow(it) { actions.onOpenListing(it.id) }
+                }
+                item(key = "offered-title", contentType = "heading") {
+                    val owner = exchange.viewerRole == ExchangeRole.OWNER
+                    Text(
+                        stringResource(if (owner) R.string.thread_offers_you else R.string.thread_you_offer),
+                        modifier = Modifier.padding(horizontal = MinkaSpacing.s16).semantics { heading() },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        IncomingAnnouncement(items, name)
+    }
+}
+
+/** A polite live region with the counterpart's newest message, so TalkBack reads what arrives (7.01). */
+@Composable
+private fun IncomingAnnouncement(items: List<ChatItem>, name: String) {
+    val newest = items.firstOrNull { it is ChatItem.Text && !it.mine } as? ChatItem.Text
+    var announced by remember { mutableStateOf<String?>(null) }
+    var seen by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(newest?.message?.id) {
+        val id = newest?.message?.id ?: return@LaunchedEffect
+        if (seen != null && seen != id) announced = newest.message.text
+        seen = id
+    }
+    val text = announced?.let { stringResource(R.string.thread_new_message, name, it) }.orEmpty()
+    Box(
+        Modifier.size(1.dp).semantics {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = text
+        },
+    )
+}
+
+private fun endedWithListingsNote(exchange: Exchange): Boolean = when (exchange.status) {
+    ExchangeStatus.REJECTED, ExchangeStatus.EXPIRED -> exchange.viewerRole == ExchangeRole.PROPOSER
+    ExchangeStatus.CANCELLED -> exchange.viewerGives.all { it.status == ListingStatus.ACTIVE }
+    else -> false
+}
+
+/** The bottom of the thread: the answers to a proposal, the composer stack, or what an ending offers. */
+@Composable
+private fun BottomArea(
+    state: ThreadUiState,
+    exchange: Exchange,
+    name: String,
+    actions: ThreadActions,
+    onTemplates: () -> Unit,
+    onClose: () -> Unit,
+) {
+    when {
+        exchange.blockedByViewer -> BlockedNotice(stringResource(R.string.thread_blocked_notice, name)) {
+            MinkaButton(
+                stringResource(R.string.thread_unblock),
+                onClick = actions.onUnblock,
+                modifier = Modifier.fillMaxWidth(),
+                style = MinkaButtonStyle.Outlined,
+                loading = state.acting,
+            )
+        }
+        exchange.blockedByCounterpart -> BlockedNotice(stringResource(R.string.thread_blocked_by_other)) {}
+        state.withdrawing -> Unit
+        exchange.status.isFinal -> FinalAction(exchange, actions)
+        else -> Column {
+            if (state.canAnswer) AnswerBar(state.acting, actions.onAccept) { actions.onReject(exchange) }
+            if (state.meetingFixed) {
+                MinkaButton(
+                    stringResource(R.string.meeting_close),
+                    onClick = onClose,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = MinkaSpacing.s16, vertical = MinkaSpacing.s8),
+                    leadingIcon = Icons.Rounded.QrCode2,
+                    size = MinkaButtonSize.Large,
+                )
+            }
+            if (state.suggestions.isNotEmpty()) {
+                val texts = state.suggestions.associateWith { it.draftText() }
+                SuggestionRow(state.suggestions) { template ->
+                    useTemplate(template, texts[template], state.draft, actions)
+                }
+            }
+            state.contactWarning?.let { ContactWarning(it) }
+            ChatComposer(
+                draft = state.draft,
+                canSend = state.canSend,
+                showTemplates = state.templates.isNotEmpty(),
+                onDraftChange = actions.onDraftChange,
+                onSend = actions.onSend,
+                onTemplates = onTemplates,
+            )
+        }
     }
 }
 
 @Composable
-private fun ThreadBody(state: ThreadUiState, exchange: Exchange, actions: ThreadActions, modifier: Modifier) {
-    val messages = state.thread?.messages.orEmpty().filterIsInstance<Message.Text>()
-    val offeredByCounterpart = exchange.viewerRole == ExchangeRole.OWNER
-    LazyColumn(
-        modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(vertical = MinkaSpacing.s8),
-        verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
+private fun FinalAction(exchange: Exchange, actions: ThreadActions) {
+    val similar = (exchange.status == ExchangeStatus.REJECTED || exchange.status == ExchangeStatus.EXPIRED) &&
+        exchange.viewerRole == ExchangeRole.PROPOSER
+    val mine = exchange.viewerGives.firstOrNull()
+    val (label, action) = when {
+        similar -> stringResource(R.string.thread_find_similar) to actions.onFindSimilar
+        exchange.status == ExchangeStatus.CANCELLED && mine != null ->
+            stringResource(R.string.thread_view_my_listing) to { actions.onOpenListing(mine.id) }
+        // TODO(T4): a completed exchange offers "Calificar a Lucía" (6.17) here.
+        else -> return
+    }
+    MinkaButton(
+        label,
+        onClick = action,
+        modifier = Modifier.fillMaxWidth().padding(MinkaSpacing.s16),
+        size = MinkaButtonSize.Large,
+    )
+}
+
+@Composable
+private fun BlockedNotice(text: String, action: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(MinkaSpacing.s16)
+            .background(MinkaTheme.colors.raised, MaterialTheme.shapes.large)
+            .padding(MinkaSpacing.s16),
+        verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
     ) {
-        item(key = "offered-title", contentType = "heading") {
-            Text(
-                stringResource(if (offeredByCounterpart) R.string.thread_offers_you else R.string.thread_you_offer),
-                modifier = Modifier.padding(horizontal = MinkaSpacing.s16).semantics { heading() },
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        items(exchange.offered, key = { "offered-${it.id}" }, contentType = { "offered" }) { listing ->
-            OfferedRow(listing) { actions.onOpenListing(listing.id) }
-        }
-        items(messages, key = { it.id }, contentType = { "message" }) { message ->
-            Bubble(message, mine = message.author == exchange.viewerRole)
-        }
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        action()
     }
 }
 
@@ -161,28 +642,6 @@ private fun OfferedRow(listing: ExchangeListing, onOpen: () -> Unit) {
         Text(listing.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
     }
 }
-
-@Composable
-private fun Bubble(message: Message.Text, mine: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().padding(horizontal = MinkaSpacing.s16)) {
-        Text(
-            message.text,
-            modifier = Modifier
-                .align(if (mine) Alignment.CenterEnd else Alignment.CenterStart)
-                .widthIn(max = BubbleMaxWidth)
-                .background(
-                    if (mine) scheme.primaryContainer else scheme.surfaceContainerLowest,
-                    RoundedCornerShape(20.dp),
-                )
-                .padding(horizontal = MinkaSpacing.s16, vertical = MinkaSpacing.s12),
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (mine) scheme.onPrimaryContainer else scheme.onSurface,
-        )
-    }
-}
-
-private val BubbleMaxWidth = 296.dp
 
 /**
  * 6.07: "Rechazar" (outlined) beside "Aceptar" (filled, finding 14). At large font scale they stack so neither
@@ -210,10 +669,7 @@ private fun AnswerBar(acting: Boolean, onAccept: () -> Unit, onReject: () -> Uni
             loading = acting,
         )
     }
-    val padding = Modifier
-        .fillMaxWidth()
-        .windowInsetsPadding(WindowInsets.navigationBars)
-        .padding(MinkaSpacing.s16)
+    val padding = Modifier.fillMaxWidth().padding(horizontal = MinkaSpacing.s16, vertical = MinkaSpacing.s8)
     if (stacked) {
         Column(padding, verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
             accept(Modifier.fillMaxWidth())
@@ -228,3 +684,6 @@ private fun AnswerBar(acting: Boolean, onAccept: () -> Unit, onReject: () -> Uni
 }
 
 private const val StackedFontScale = 1.5f
+
+private val ChatItem.mine: Boolean get() = (this as? ChatItem.Text)?.mine == true
+
