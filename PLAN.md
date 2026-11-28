@@ -139,6 +139,12 @@ Fuente de verdad: Figma `uMjLWyytKzdU4AgXuNBRZM`.
 - Pasan a post-MVP: 3.06 resultados en mapa, 3.08 búsqueda guardada, Eco-Puntos (4.01, 5.06, 5.08, 5.10), "reportar" en 4.07, la tarjeta de impacto y la campana de Inicio, la pestaña Comunidad, el sello "Raíz Verificada" y los favoritos (corazón y contador "guardados").
 - En la fase 3, los elementos que dependen de una fase posterior se ocultan hasta que esa fase los construya.
 
+#### Alcance de la fase 4 (aprobado el 2026-11-28)
+
+Flujo 06 Intercambios 6.01–6.10 y 6.12–6.17, flujo 07 Chat 7.01–7.05 y Perfil 11.04 (reseñas), más lo que la fase 3 dejó para esta fase (ver arriba).
+
+- Pasan a post-MVP: 6.11 ubicación en vivo, 6.18 recibo de impacto y 6.19 línea de vida del objeto.
+
 ### Progreso
 
 - [x] Fase 0 — Scaffold
