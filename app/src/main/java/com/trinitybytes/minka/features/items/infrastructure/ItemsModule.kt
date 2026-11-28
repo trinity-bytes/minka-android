@@ -48,7 +48,8 @@ abstract class ItemsModule {
             names: MockUserNames,
             clock: Clock,
             profiles: ViewerProfiles,
-        ) = MockItemsServer(storage, sessions, clock, names, profiles)
+            reputations: OwnerReputations,
+        ) = MockItemsServer(storage, sessions, clock, names, profiles, reputations)
 
         @Provides
         @ElementsIntoSet

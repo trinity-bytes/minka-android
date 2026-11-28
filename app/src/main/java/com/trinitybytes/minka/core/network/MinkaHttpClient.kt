@@ -29,4 +29,6 @@ data class ApiError(
     val code: String,
     val retryAfterSeconds: Long? = null,
     val attemptsLeft: Int? = null,
+    /** The existing resource a conflict points to, for example the pending proposal of "already_proposed". */
+    val resourceId: String? = null,
 )

@@ -53,6 +53,7 @@ private val SearchSort.labelRes: Int
     get() = when (this) {
         SearchSort.NEAREST -> R.string.search_sort_nearest
         SearchSort.NEWEST -> R.string.search_sort_newest
+        SearchSort.BEST_RATED -> R.string.search_sort_best_rated
     }
 
 /**

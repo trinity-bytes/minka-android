@@ -108,4 +108,6 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    // Room MigrationTestHelper (ItemsDatabase 1 -> 2)
+    androidTestImplementation(libs.androidx.room.testing)
 }

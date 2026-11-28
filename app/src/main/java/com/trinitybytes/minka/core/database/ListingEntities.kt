@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.core.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 
@@ -36,6 +37,12 @@ data class ListingEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val distanceKm: Double?,
+    /** The owner's average from three reviews (D9); null below that. Added in version 2. */
+    val ownerRating: Double? = null,
+    @ColumnInfo(defaultValue = "0")
+    val ownerReviewCount: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val ownerExchangeCount: Int = 0,
 )
 
 /** Which listings a viewer's Inicio shows in each shelf, and in what order. */

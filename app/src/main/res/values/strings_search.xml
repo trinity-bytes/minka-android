@@ -32,6 +32,7 @@
     <string name="search_sheet_sort">Ordenar por</string>
     <string name="search_sort_nearest">Más cerca</string>
     <string name="search_sort_newest">Más reciente</string>
+    <string name="search_sort_best_rated">Mejor calificado</string>
     <string name="search_sheet_clear">Limpiar</string>
     <string name="search_sheet_apply">Ver resultados</string>
     <plurals name="search_sheet_apply_count">

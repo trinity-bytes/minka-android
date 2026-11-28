@@ -265,8 +265,8 @@ class SearchViewModelTest {
         assertEquals(SearchSort.NEAREST, draft.sort)
     }
 
-    @Test fun `only the phase 3 sorts exist`() {
-        assertEquals(listOf(SearchSort.NEAREST, SearchSort.NEWEST), SearchSort.entries)
+    @Test fun `phase 4 adds Mejor calificado after the phase 3 sorts`() {
+        assertEquals(listOf(SearchSort.NEAREST, SearchSort.NEWEST, SearchSort.BEST_RATED), SearchSort.entries)
     }
 
     @Test fun `Quitar filtros drops every filter and keeps the text`() = runTest(dispatcher) {
