@@ -1,0 +1,30 @@
+# Exchanges + chat (phase 4)
+
+Objective: phase 4 of PLAN.md — propose, accept, chat, coordinate and close exchanges with a code, rate, and owner reputation, over the in-app Ktor mock API, following the approved Figma design (`odd/audits/exchanges-design.md`, `odd/tasks/exchanges-design-audit.md`).
+Branch: `feat/exchanges-phase4` (from `develop`). Delivery strategy: ask-on-risk, local commits and git-flow merge into `develop` (user mandate L1). Test runner: JUnit 4 via `./gradlew testDebugUnitTest`; Compose UI via `./gradlew connectedDebugAndroidTest` (API 37 emulator, image `google_apis_playstore`).
+
+## Specs
+
+- **S1 — Scope.** PLAN.md §8: "Proponer, aceptar, chatear, confirmar con QR". Approved scope: flow 06 6.01–6.10 and 6.12–6.17 plus new states 6.20–6.49, flow 07 7.01–7.08, 11.04 + 11.13, 11.14, and the phase 3 carryovers (4.02 reserved, 4.10 "Ver tu propuesta", 4.03 received proposals → 6.27, the Intercambios tab, owner reputation, 3.07 "Reputación mínima", "Mejor calificado"). Post-MVP stays hidden in the build: 6.11, 6.18, 6.19, Eco-Puntos, Comunidad, "Raíz Verificada", reports, presence/typing (D10), favorites, the bell, 4.04 (D1). Figma states are the visual source; their node ids are in `odd/tasks/exchanges-design-audit.md` L4–L8.
+- **S2 — Rules.** Audit scope findings 1–8, implementation notes, and decisions D1–D12 exactly as their "Recommendation" column says (all accepted). Key rules: one closing code per exchange "MNK-TR-" + 4 characters from an alphabet without 0/O, 1/I/L, 8/B (D1, finding 16); Google code scanner, no CAMERA permission (D2); offline close only with a signed token the phone can verify, otherwise one of the two online (D3); accepting one proposal auto-declines the others with a notice and reserves the offered listings (D4); pending proposals expire after 7 days as "Vencida" (D5); messages allowed while pending (D6); no push: navigation badge, "Por calificar", copy "Verás su respuesta en Intercambios." (D7); blocking ships with "Desbloquear" (D8); reviews revealed when both rated or after 7 days, average from 3 reviews, unrated people stay in filtered results (D9); "intercambio" in functional copy, "trueque" only in celebration (D11); inline warning for phone or email in a draft (D12).
+- **S3 — Data.** Hexagonal `features/exchanges/{domain,application,infrastructure,presentation}`; ViewModels depend on use cases only. A `MockExchangesServer` registered through the existing `@ElementsIntoSet` MockRoute multibinding, persisted with `MockDocument`, seeded so the demo account (`user-ana`) has exchanges in every state. The mock counterpart acts deterministically so every state is reachable in a demo (for example the counterpart confirms the close after the viewer). `ListingStatus` gains `RESERVED` and `TRADED` (finding 7); 4.05 reads `TRADED`. Owner reputation (rating, count) on `OwnerSummary`; "Sin reseñas aún" with no reviews (finding 8). Status vocabulary per finding 21 and 22 ("Reservada", "Activa", "Pausada"; fix `my_listings_badge_active`, `my_listings_badge_paused`).
+- **S4 — Propose and list** (6.01–6.07, 6.20–6.27, 4.01/4.10, 4.02, 4.03): Intercambios tab (bar and rail: Inicio, Buscar, Intercambios, Perfil), M3 badge counting exchanges that need action, primary tabs Activos/Historial, grouping "Por calificar" / "Por responder" / "En coordinación" / "Esperando respuesta".
+- **S5 — Thread, chat, coordination** (6.08–6.10, 6.16, 6.28–6.40, 7.01–7.08): one screen per exchange (finding 15) with the Exchange thread header and stepper, safe points as a list (finding 20), meeting proposal card, date and time sheet, overflow menu, cancel dialog, block/unblock, failed/sending messages, templates via "+", contact-data warning. Chat implementation notes: adjustResize/IME insets, reversed list, draft per exchange, polite TalkBack announcements, Enter sends with a hardware keyboard.
+- **S6 — Closing and rating** (6.12–6.15, 6.17, 6.41–6.49): show code + QR with brightness raised and screen kept on, Google code scanner, type the code with `MinkaCodeInput`, double confirmation, waiting, completed, offline pending and failure, rating with validation, reviews 11.04/11.13, 11.14 unblock, reputation in detail, 11.02, search filter and sort.
+- **S7 — Adaptive.** "Ventanas ≥840dp" rows from T6 of the design audit: list-detail for exchanges with the Nav3 `ListDetailSceneStrategy`, forms at `FormMaxWidth`, 6.13 confirmation as a dialog when expanded.
+- **S8 — Close.** CLAUDE.md: "Every phase closes with `./gradlew assembleDebug testDebugUnitTest` green"; UI tests with `./gradlew connectedDebugAndroidTest`; 200 % font scale risks listed in the audit checked on the emulator. PLAN.md progress marks phase 4 done.
+
+## Tasks
+
+| ID | Specs | Route | Status | Commit |
+|---|---|---|---|---|
+| T1 | S2, S3 | delegated, context backstop (foundation, others depend on it) | pending | |
+| T2 | S2, S4 | delegated after T1 | pending | |
+| T3 | S2, S5 | delegated after T2 (shares shell, strings, module) | pending | |
+| T4 | S2, S6 | delegated after T3 | pending | |
+| T5 | S7, S8 | delegated after T4, then parent checks + independent verifier (risk: persisted format, security of closing code) | pending | |
+
+## Log
+
+- **L1 (2026-11-28, user):** "va. contonua por tu cuenta hasta acabae la fase. y las siguientes con subagenres. para las siguienres fases es oa misma dinamica, relaixas oa auditoria y aplicas las mejoras usando las skills vorrespondientes: android design y android skills. tu encsrgate de tomar oas decisiones y de llevar eo avance tan lejos puedas. hasta terminar el mvp de oa app. te dejo a cargo"
+- **L2 — Plan.** Writers run one after another: single Gradle module, shared shell/strings/modules (Engram: "Parallel writers need separate worktrees in single-module Gradle"). Code map from a read-only explorer: no rating component yet; Room `ItemsDatabase` v1, enums stored as strings; no play-services dependency yet (T4 adds `play-services-code-scanner`); emulator image has Play services, so D2's assumption holds.
