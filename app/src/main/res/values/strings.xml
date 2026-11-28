@@ -151,7 +151,12 @@
     <string name="setup_explore">Explorar Mink\'a</string>
     <string name="nav_home">Inicio</string>
     <string name="nav_search">Buscar</string>
+    <string name="nav_exchanges">Intercambios</string>
     <string name="nav_profile">Perfil</string>
+    <plurals name="nav_badge_description">
+        <item quantity="one">%d intercambio necesita tu respuesta</item>
+        <item quantity="other">%d intercambios necesitan tu respuesta</item>
+    </plurals>
     <string name="nav_publish">Publicar</string>
     <string name="nav_close">Cerrar</string>
 </resources>

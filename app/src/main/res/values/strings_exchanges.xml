@@ -1,0 +1,122 @@
+<resources>
+    <!-- Intercambios, Figma flow 06 (6.01–6.07, 6.20–6.27). -->
+    <string name="exchanges_title">Intercambios</string>
+    <string name="exchanges_tab_active">Activos</string>
+    <string name="exchanges_tab_history">Historial</string>
+    <string name="exchanges_group_to_rate">Por calificar</string>
+    <string name="exchanges_group_to_answer">Por responder</string>
+    <string name="exchanges_group_coordinating">En coordinación</string>
+    <string name="exchanges_group_waiting">Esperando respuesta</string>
+    <string name="exchanges_rate">Calificar</string>
+    <string name="exchanges_trade">%1$s ⇄ %2$s</string>
+    <plurals name="exchanges_objects">
+        <item quantity="one">%d objeto</item>
+        <item quantity="other">%d objetos</item>
+    </plurals>
+    <string name="exchanges_row_proposal_from">Propuesta de %1$s</string>
+    <string name="exchanges_row_for_your">Por tu %1$s</string>
+    <string name="exchanges_row_offers">Te ofrece %1$s</string>
+    <plurals name="exchanges_unread">
+        <item quantity="one">%d mensaje sin leer</item>
+        <item quantity="other">%d mensajes sin leer</item>
+    </plurals>
+    <string name="exchanges_yesterday">Ayer</string>
+    <string name="exchanges_loading">Cargando intercambios</string>
+    <string name="exchanges_offline">Sin conexión. Ves lo último guardado.</string>
+    <string name="exchanges_retry">Reintentar</string>
+    <string name="exchanges_filter_clear">Quitar filtro: %1$s</string>
+    <string name="exchanges_filter_empty">Ya no hay propuestas por responder para esta publicación.</string>
+    <string name="exchanges_empty_title">Aún no tienes intercambios</string>
+    <string name="exchanges_empty_body">Propón un intercambio desde cualquier publicación y síguelo paso a paso aquí.</string>
+    <string name="exchanges_empty_sticker">Sin dinero de por medio</string>
+    <string name="exchanges_explore">Explorar cerca de ti</string>
+    <string name="exchanges_active_empty_title">No tienes intercambios activos</string>
+    <string name="exchanges_active_empty_body">Los que ya cerraste siguen en Historial. Propón uno nuevo desde cualquier publicación.</string>
+    <string name="exchanges_view_history">Ver historial</string>
+    <string name="exchanges_history_empty_title">Aún no hay intercambios cerrados</string>
+    <string name="exchanges_history_empty_body">Aquí verás los intercambios finalizados, cancelados, rechazados o vencidos.</string>
+    <string name="exchanges_rejected">Rechazaste la propuesta de %1$s</string>
+    <string name="exchanges_undo">Deshacer</string>
+    <string name="exchanges_action_failed">No se pudo completar. Inténtalo de nuevo.</string>
+
+    <!-- Status badges (finding 21). -->
+    <string name="exchange_badge_new">Nueva</string>
+    <string name="exchange_badge_sent">Enviada</string>
+    <string name="exchange_badge_coordinating">En coordinación</string>
+    <string name="exchange_badge_meeting_fixed">Encuentro fijado</string>
+    <string name="exchange_badge_completed">Finalizado</string>
+    <string name="exchange_badge_rejected">Rechazada</string>
+    <string name="exchange_badge_withdrawn">Retirada</string>
+    <string name="exchange_badge_expired">Vencida</string>
+    <string name="exchange_badge_cancelled">Cancelado</string>
+
+    <!-- Exchange stepper (component 516:332, E3). -->
+    <string name="exchange_step_proposal">Propuesta</string>
+    <string name="exchange_step_coordination">Coordinación</string>
+    <string name="exchange_step_closing">Cierre</string>
+    <string name="exchange_step_rating">Calificación</string>
+    <string name="exchange_step_compact">Paso %1$d de %2$d · %3$s</string>
+    <string name="exchange_step_description">Paso %1$d de %2$d: %3$s</string>
+    <string name="exchange_steps_done">Los %1$d pasos completados</string>
+
+    <!-- Propose, 6.01–6.03, 6.20, 6.21. -->
+    <string name="propose_title">¿Qué ofreces?</string>
+    <string name="propose_for">Para: %1$s</string>
+    <string name="propose_owner_line">%1$s · %2$s</string>
+    <string name="propose_wants">Busca:</string>
+    <string name="propose_mine">Tus publicaciones</string>
+    <string name="propose_count">%1$d de %2$d</string>
+    <string name="propose_pick_one">Elige al menos un objeto</string>
+    <string name="propose_row_meta">%1$s · %2$s</string>
+    <string name="propose_message_label">Mensaje (opcional)</string>
+    <string name="propose_message_placeholder">Cuéntale por qué te interesa</string>
+    <string name="propose_send">Enviar propuesta</string>
+    <string name="propose_send_failed">No se pudo enviar la propuesta. Inténtalo de nuevo.</string>
+    <string name="propose_discard_title">¿Descartar la propuesta?</string>
+    <string name="propose_discard_body">Perderás los objetos que elegiste y tu mensaje.</string>
+    <string name="propose_discard_keep">Seguir editando</string>
+    <string name="propose_discard_confirm">Descartar</string>
+    <string name="propose_empty_title">Aún no tienes publicaciones</string>
+    <string name="propose_empty_body">Publica algo que ya no uses para poder ofrecerlo.</string>
+    <string name="propose_empty_action">Publicar un objeto</string>
+    <string name="propose_empty_sticker">Tu primer objeto</string>
+    <string name="propose_sent_title">Propuesta enviada</string>
+    <string name="propose_sent_body">%1$s recibirá tu oferta. Verás su respuesta en Intercambios.</string>
+    <string name="propose_sent_open">Ir al intercambio</string>
+    <string name="propose_sent_keep_exploring">Seguir explorando</string>
+    <string name="listing_status_reserved">Reservada</string>
+    <string name="listing_status_paused">Pausada</string>
+    <string name="listing_status_traded">Intercambiada</string>
+
+    <!-- Thread, 6.07 (the full thread is T3). -->
+    <string name="thread_offers_you">Te ofrece</string>
+    <string name="thread_you_offer">Ofreces</string>
+    <string name="thread_accept">Aceptar</string>
+    <string name="thread_reject">Rechazar</string>
+    <string name="thread_loading">Cargando intercambio</string>
+    <string name="thread_open_listing">Abrir %1$s</string>
+
+    <!-- Listing detail carryovers (4.01, 4.02, 4.03, 4.10). -->
+    <string name="detail_propose">Proponer intercambio</string>
+    <string name="detail_view_my_proposal">Ver tu propuesta</string>
+    <string name="detail_tag_reserved">Reservada</string>
+    <string name="detail_reserved_notice">Está reservada en un intercambio con otra persona.</string>
+    <string name="detail_find_similar">Ver objetos similares</string>
+    <plurals name="detail_view_proposals">
+        <item quantity="one">Ver la propuesta</item>
+        <item quantity="other">Ver las %d propuestas</item>
+    </plurals>
+    <string name="detail_proposal_offers">%1$s ofrece %2$s</string>
+
+    <!-- Owner reputation (finding 8, D9). -->
+    <string name="reputation_average">%1$s de 5</string>
+    <string name="reputation_none">Sin reseñas aún</string>
+    <plurals name="reputation_reviews">
+        <item quantity="one">%d reseña</item>
+        <item quantity="other">%d reseñas</item>
+    </plurals>
+    <plurals name="reputation_exchanges">
+        <item quantity="one">%d intercambio</item>
+        <item quantity="other">%d intercambios</item>
+    </plurals>
+</resources>

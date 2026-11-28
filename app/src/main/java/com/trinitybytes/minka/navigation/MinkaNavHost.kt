@@ -2,6 +2,8 @@ package com.trinitybytes.minka.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -16,6 +18,7 @@ import com.trinitybytes.minka.features.auth.presentation.RegisterScreen
 import com.trinitybytes.minka.features.auth.presentation.SignInScreen
 import com.trinitybytes.minka.features.auth.presentation.VerifyCodeScreen
 import com.trinitybytes.minka.features.auth.presentation.VerifyCodeViewModel
+import com.trinitybytes.minka.features.exchanges.presentation.ExchangesBadgeViewModel
 import com.trinitybytes.minka.features.items.presentation.publish.PublishScreen
 import com.trinitybytes.minka.features.onboarding.domain.SetupStep
 import com.trinitybytes.minka.features.onboarding.presentation.AllSetScreen
@@ -202,7 +205,11 @@ private fun EntryProviderScope<NavKey>.shellEntries(
     onResumeDraft: (String) -> Unit,
     onClose: () -> Unit,
 ) {
-    entry<HomeRoute> { MinkaShell(onPublish = onPublish, onResumeDraft = onResumeDraft) }
+    entry<HomeRoute> {
+        val badge = hiltViewModel<ExchangesBadgeViewModel>()
+        val count by badge.count.collectAsStateWithLifecycle()
+        MinkaShell(onPublish = onPublish, onResumeDraft = onResumeDraft, exchangesBadge = count)
+    }
     publishEntries(onClose)
 }
 

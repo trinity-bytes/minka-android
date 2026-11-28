@@ -660,5 +660,6 @@ private fun StoredExchange.toDto(user: String, context: Context): ExchangeDto {
         blockedByViewer = counterpart in context.blocks[user].orEmpty(),
         blockedByCounterpart = user in context.blocks[counterpart].orEmpty(),
         lastMessage = messages.lastOrNull()?.toDto(),
+        unreadCount = messages.count { it.author == role.other && it.sentAt > (readAt[user] ?: Long.MIN_VALUE) },
     )
 }

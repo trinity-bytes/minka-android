@@ -18,7 +18,7 @@ class ShellChromeTest {
         )
     }
 
-    @Test fun `Buscar and Perfil roots show the bar and no action`() {
+    @Test fun `Buscar, Intercambios and Perfil roots show the bar and no action`() {
         assertEquals(
             ShellChrome(showNavigationBar = true, publish = PublishAction.Hidden),
             shellChrome(isRoot = true, homeRoot = false, homeScrolled = false, expanded = false),

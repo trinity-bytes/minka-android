@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -45,6 +46,7 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaNavigationBar
 import com.trinitybytes.minka.core.designsystem.component.MinkaNavigationItem
 import com.trinitybytes.minka.core.designsystem.component.MinkaNavigationRail
 import com.trinitybytes.minka.core.designsystem.component.isExpandedWidth
+import com.trinitybytes.minka.features.exchanges.presentation.exchangesEntries
 import com.trinitybytes.minka.features.items.presentation.home.homeEntries
 import com.trinitybytes.minka.features.items.presentation.search.searchEntries
 import com.trinitybytes.minka.features.profile.presentation.profileEntries
@@ -55,6 +57,10 @@ data object HomeTab : NavKey
 
 @Serializable
 data object SearchTab : NavKey
+
+/** Intercambios (Figma 6.04–6.06): the list of the viewer's exchanges. */
+@Serializable
+data object ExchangesTab : NavKey
 
 /** Monotonically increasing request, consumed by the future Buscar search field. */
 val LocalSearchFocusRequest = staticCompositionLocalOf { 0 }
@@ -101,6 +107,7 @@ internal fun shellChrome(isRoot: Boolean, homeRoot: Boolean, homeScrolled: Boole
 private enum class Tab(val root: NavKey, val label: Int, val icon: ImageVector) {
     Home(HomeTab, R.string.nav_home, Icons.Rounded.Home),
     Search(SearchTab, R.string.nav_search, Icons.Rounded.Search),
+    Exchanges(ExchangesTab, R.string.nav_exchanges, Icons.Rounded.SwapHoriz),
     Profile(ProfileTab, R.string.nav_profile, Icons.Rounded.Person),
 }
 
@@ -110,7 +117,8 @@ private enum class Tab(val root: NavKey, val label: Int, val icon: ImageVector) 
  * ones, so their saveable entry state and ViewModel stores are retained while another tab is shown.
  *
  * [tabEntries] replaces the feature screens of every tab; tests pass plain stand-ins so the shell can be
- * composed without Hilt.
+ * composed without Hilt. [exchangesBadge] is the number of exchanges that need the viewer (D7): an M3 badge on
+ * the Intercambios destination of the bar and the rail.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -118,16 +126,22 @@ fun MinkaShell(
     onPublish: () -> Unit = {},
     tabEntries: (EntryProviderScope<NavKey>.(ShellNavigator) -> Unit)? = null,
     onResumeDraft: (String) -> Unit = {},
+    exchangesBadge: Int = 0,
 ) {
     var selected by rememberSaveable { mutableStateOf(Tab.Home) }
     var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
     var homeScrolled by rememberSaveable { mutableStateOf(false) }
     val home = rememberNavBackStack(HomeTab)
     val search = rememberNavBackStack(SearchTab)
+    val exchanges = rememberNavBackStack(ExchangesTab)
     val profile = rememberNavBackStack(ProfileTab)
+    var exchangesRequest by rememberSaveable(stateSaver = ExchangesRequestSaver) {
+        mutableStateOf<ExchangesRequestEvent?>(null)
+    }
     val stacks = mapOf<NavKey, MutableList<NavKey>>(
         HomeTab to home,
         SearchTab to search,
+        ExchangesTab to exchanges,
         ProfileTab to profile,
     )
     val navigator = object : ShellNavigator {
@@ -148,6 +162,18 @@ fun MinkaShell(
         override fun publish(draftId: String?) {
             if (draftId == null) onPublish() else onResumeDraft(draftId)
         }
+
+        override fun replace(key: NavKey) {
+            replaceTop(stacks.getValue(selected.root), key)
+        }
+
+        override fun showExchanges(request: ExchangesRequest?, above: NavKey?) {
+            resetAbove(exchanges, above)
+            if (request != null) {
+                exchangesRequest = ExchangesRequestEvent((exchangesRequest?.id ?: 0) + 1, request)
+            }
+            selected = Tab.Exchanges
+        }
     }
     val provider = entryProvider<NavKey> {
         if (tabEntries != null) {
@@ -156,15 +182,18 @@ fun MinkaShell(
             homeEntries(navigator, onScrollChanged = { homeScrolled = it })
             searchEntries(navigator)
             detailEntries(navigator)
+            exchangesEntries(navigator)
             profileEntries(navigator)
         }
     }
     val homeEntries = decorated(home, provider)
     val searchEntries = decorated(search, provider)
+    val exchangesEntries = decorated(exchanges, provider)
     val profileEntries = decorated(profile, provider)
     val entries = when (selected) {
         Tab.Home -> homeEntries
         Tab.Search -> searchEntries
+        Tab.Exchanges -> exchangesEntries
         Tab.Profile -> profileEntries
     }
     val currentStack = stacks.getValue(selected.root)
@@ -186,6 +215,7 @@ fun MinkaShell(
                 selectTab(selected.root, tab.root, stacks)
                 selected = tab
             },
+            badgeCount = if (tab == Tab.Exchanges) exchangesBadge else 0,
         )
     }
     MinkaAdaptiveBox(Modifier.fillMaxSize()) {
@@ -212,6 +242,7 @@ fun MinkaShell(
                     LocalSearchFocusRequest provides searchFocusRequest,
                     LocalShellExpanded provides expanded,
                     LocalOpenListingId provides openListingId,
+                    LocalExchangesRequest provides exchangesRequest,
                 ) {
                     NavDisplay(
                         entries = entries,

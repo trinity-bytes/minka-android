@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.trinitybytes.minka.R
+import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.core.designsystem.component.MinkaSticker
 import com.trinitybytes.minka.core.designsystem.component.MinkaStickerTone
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
@@ -47,11 +48,14 @@ private val GalleryCorner = 24.dp
 private val FloatingButtonSize = 40.dp
 private const val PAUSED_TAG_TILT = -4f
 
-/** The rounded photo area of Figma 4.01: a pager of photos with a position indicator and the paused tag. */
+/**
+ * The rounded photo area of Figma 4.01: a pager of photos with a position indicator and the "Pausada" (4.09) or
+ * "Reservada" (4.02) tag.
+ */
 @Composable
 fun DetailGallery(
     photos: List<String>,
-    paused: Boolean,
+    status: ListingStatus,
     modifier: Modifier = Modifier,
     corners: RoundedCornerShape = RoundedCornerShape(bottomStart = GalleryCorner, bottomEnd = GalleryCorner),
     overlay: @Composable () -> Unit = {},
@@ -66,9 +70,14 @@ fun DetailGallery(
                 contentScale = ContentScale.Crop,
             )
         }
-        if (paused) {
+        val tag = when (status) {
+            ListingStatus.PAUSED -> R.string.detail_tag_paused
+            ListingStatus.RESERVED -> R.string.detail_tag_reserved
+            else -> null
+        }
+        if (tag != null) {
             MinkaSticker(
-                text = stringResource(R.string.detail_tag_paused),
+                text = stringResource(tag),
                 modifier = Modifier.align(Alignment.BottomStart).padding(MinkaSpacing.s16),
                 tone = MinkaStickerTone.Ink,
                 rotation = PAUSED_TAG_TILT,

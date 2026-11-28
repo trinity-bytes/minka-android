@@ -13,3 +13,14 @@ internal fun <T> popIf(stack: MutableList<T>, isTop: (T) -> Boolean) {
     val top = stack.lastOrNull() ?: return
     if (stack.size > 1 && isTop(top)) stack.removeAt(stack.lastIndex)
 }
+
+/** Replaces the top with [key] (6.03 replaces 6.01, so back skips the finished form); a root is never replaced. */
+internal fun <T> replaceTop(stack: MutableList<T>, key: T) {
+    if (stack.size > 1) stack[stack.lastIndex] = key else stack.add(key)
+}
+
+/** Pops back to the root and pushes [above] when given: "Ir al intercambio" opens [list, thread]. */
+internal fun <T> resetAbove(stack: MutableList<T>, above: T?) {
+    while (stack.size > 1) stack.removeAt(stack.lastIndex)
+    if (above != null) stack.add(above)
+}

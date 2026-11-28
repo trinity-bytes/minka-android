@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -26,6 +27,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.component.MinkaDialog
 import com.trinitybytes.minka.core.designsystem.component.MinkaButton
+import com.trinitybytes.minka.core.designsystem.component.MinkaButtonSize
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonStyle
 import com.trinitybytes.minka.core.designsystem.component.MinkaLoadErrorScreen
 import com.trinitybytes.minka.core.designsystem.component.MinkaOfflineScreen
@@ -49,7 +52,6 @@ import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
 import com.trinitybytes.minka.core.designsystem.component.ExpandedWidthBreakpoint
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.Listing
-import com.trinitybytes.minka.features.items.domain.ListingStatus
 import java.time.Instant
 import kotlinx.coroutines.launch
 
@@ -71,11 +73,16 @@ fun ListingDetailScreen(
     onOpenOwner: (String) -> Unit,
     onFindSimilar: () -> Unit,
     modifier: Modifier = Modifier,
+    onPropose: () -> Unit = {},
+    onViewProposal: (String) -> Unit = {},
+    onViewProposals: (Listing) -> Unit = {},
     viewModel: ListingDetailViewModel = hiltViewModel<ListingDetailViewModel, ListingDetailViewModel.Factory>(
         creationCallback = { it.create(route) },
     ),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Back from 6.03 or a thread, the visitor's button or the owner's proposals may have changed.
+    LaunchedEffect(Unit) { viewModel.refreshExchanges() }
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -114,6 +121,9 @@ fun ListingDetailScreen(
         onConfirmDelete = viewModel::confirmDelete,
         onDismissDelete = viewModel::dismissDelete,
         onFindSimilar = onFindSimilar,
+        onPropose = onPropose,
+        onViewProposal = onViewProposal,
+        onViewProposals = { state.listing?.let(onViewProposals) },
     )
     ListingDetailContent(
         state = state,
@@ -153,7 +163,7 @@ fun ListingDetailContent(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = if (state.isOwner && state.phase == DetailPhase.Loaded) ToolbarClearance else 0.dp),
+                .padding(bottom = if (state.hasBottomBar) ToolbarClearance else 0.dp),
         )
         if (state.confirmingDelete) DeleteDialog(actions)
     }
@@ -168,7 +178,6 @@ private fun LoadedDetail(
     now: Instant,
     twoPane: Boolean,
 ) {
-    val paused = listing.status == ListingStatus.PAUSED
     val galleryActions: @Composable () -> Unit = {
         GalleryActions(
             onBack = onBack,
@@ -181,7 +190,7 @@ private fun LoadedDetail(
             Row(Modifier.fillMaxSize().statusBarsPadding().padding(MinkaSpacing.s8)) {
                 DetailGallery(
                     photos = listing.photos,
-                    paused = paused,
+                    status = listing.status,
                     modifier = Modifier.width(MediaPaneWidth).fillMaxHeight(),
                     corners = RoundedCornerShape(24.dp),
                     overlay = galleryActions,
@@ -190,26 +199,33 @@ private fun LoadedDetail(
                     DetailInfo(
                         listing, state.isOwner, state.offline, now, actions.onOpenOwner,
                         Modifier.padding(MinkaSpacing.s16),
+                        receivedProposals = state.receivedProposals,
+                        onViewProposals = actions.onViewProposals,
                     )
-                    if (state.isOwner) Spacer(Modifier.height(ToolbarClearance))
+                    if (state.hasBottomBar) Spacer(Modifier.height(ToolbarClearance))
                 }
             }
         } else {
             Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
                 DetailGallery(
                     photos = listing.photos,
-                    paused = paused,
+                    status = listing.status,
                     modifier = Modifier.fillMaxWidth().height(320.dp),
                     overlay = galleryActions,
                 )
                 DetailInfo(
                     listing, state.isOwner, state.offline, now, actions.onOpenOwner,
                     Modifier.padding(MinkaSpacing.s16),
+                    receivedProposals = state.receivedProposals,
+                    onViewProposals = actions.onViewProposals,
                 )
-                if (state.isOwner) Spacer(Modifier.height(ToolbarClearance))
+                if (state.hasBottomBar) Spacer(Modifier.height(ToolbarClearance))
             }
         }
-        if (state.isOwner) {
+        state.visitorAction?.let { action ->
+            VisitorBar(action, actions, Modifier.align(Alignment.BottomCenter))
+        }
+        if (state.showsOwnerToolbar) {
             OwnerToolbar(
                 status = listing.status,
                 enabled = !state.acting,
@@ -220,6 +236,28 @@ private fun LoadedDetail(
             )
         }
     }
+}
+
+/** The visitor's single bottom action (4.01, 4.02, 4.10), full width above the gesture bar. */
+@Composable
+private fun VisitorBar(action: VisitorAction, actions: DetailActions, modifier: Modifier) {
+    val (text, onClick) = when (action) {
+        VisitorAction.Propose -> stringResource(R.string.detail_propose) to actions.onPropose
+        is VisitorAction.ViewProposal -> stringResource(R.string.detail_view_my_proposal) to {
+            actions.onViewProposal(action.exchangeId)
+        }
+        VisitorAction.FindSimilar -> stringResource(R.string.detail_find_similar) to actions.onFindSimilar
+    }
+    MinkaButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(MinkaSpacing.s16),
+        size = MinkaButtonSize.Large,
+    )
 }
 
 /** Figma 4.08: confirmation that also offers pausing, the reversible alternative (audit finding 9). */

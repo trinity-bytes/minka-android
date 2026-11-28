@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,23 +33,26 @@ import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.domain.OwnerSummary
+import com.trinitybytes.minka.features.exchanges.domain.Exchange
+import com.trinitybytes.minka.features.exchanges.presentation.components.inSentence
+import com.trinitybytes.minka.features.exchanges.presentation.components.sideTitle
 import com.trinitybytes.minka.features.items.presentation.component.labelRes
+import com.trinitybytes.minka.features.items.presentation.component.reputationLine
 import com.trinitybytes.minka.features.items.presentation.component.listingAge
 import com.trinitybytes.minka.features.items.presentation.component.text
 import com.trinitybytes.minka.features.items.presentation.component.listingMeta
 import java.text.NumberFormat
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val SpanishLocale = Locale.forLanguageTag("es")
 private const val CENTAVOS = 100
 
 /**
- * Everything under the photo of Figma 4.01 and 4.03: title and meta line, condition and category chips,
- * the owner card (visitors), "Busca a cambio", the description and the estimated value. The proposal
- * button, rating, seal, stats and received proposals belong to later phases and are not drawn.
+ * Everything under the photo of Figma 4.01–4.03: title and meta line, condition and category chips, the owner
+ * card with the reputation line (visitors), the reserved (4.02) or paused notice, the owner's received proposals
+ * (4.03, [receivedProposals]), "Busca a cambio", the description and the estimated value. The seal, favorites
+ * and stats stay hidden (scope findings 3 and 8).
  */
 @Composable
 fun DetailInfo(
@@ -58,6 +62,8 @@ fun DetailInfo(
     now: Instant,
     onOpenOwner: (String) -> Unit,
     modifier: Modifier = Modifier,
+    receivedProposals: List<Exchange> = emptyList(),
+    onViewProposals: () -> Unit = {},
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16)) {
         if (offline) {
@@ -84,7 +90,13 @@ fun DetailInfo(
         }
         if (!isOwner) {
             OwnerCard(listing.owner, onOpenOwner)
-            if (listing.status == ListingStatus.PAUSED) PausedNotice()
+            when (listing.status) {
+                ListingStatus.PAUSED -> StatusNotice(stringResource(R.string.detail_paused_notice))
+                ListingStatus.RESERVED -> StatusNotice(stringResource(R.string.detail_reserved_notice))
+                else -> Unit
+            }
+        } else if (receivedProposals.isNotEmpty()) {
+            ReceivedProposals(receivedProposals, onViewProposals)
         }
         Column(verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
             Text(stringResource(R.string.detail_wants_title), style = MaterialTheme.typography.titleSmall)
@@ -124,7 +136,7 @@ fun DetailChip(label: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** The owner card of Figma 4.01: avatar, name, "Miembro desde …" when known, and "Ver perfil". */
+/** The owner card of Figma 4.01: avatar, name, the reputation line (finding 8) and "Ver perfil". */
 @Composable
 private fun OwnerCard(owner: OwnerSummary, onOpenOwner: (String) -> Unit) {
     Surface(
@@ -150,7 +162,7 @@ private fun OwnerCard(owner: OwnerSummary, onOpenOwner: (String) -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        ownerSubtitle(owner),
+                        reputationLine(owner.reputation),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -195,17 +207,52 @@ private fun OwnerCard(owner: OwnerSummary, onOpenOwner: (String) -> Unit) {
 
 private const val StackedFontScale = 1.3f
 
+/**
+ * 4.03 (finding 26): the proposals waiting for the owner, with up to three proposer avatars and what the
+ * newest offers; the whole card opens Intercambios filtered by this listing (6.27). No chevron (finding 41).
+ */
 @Composable
-private fun ownerSubtitle(owner: OwnerSummary): String {
-    val since = owner.memberSince ?: return owner.district
-    val month = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", SpanishLocale)
-        .format(since.atZone(ZoneId.systemDefault()))
-    return stringResource(R.string.detail_owner_member_since, month)
+private fun ReceivedProposals(proposals: List<Exchange>, onOpen: () -> Unit) {
+    val newest = proposals.first()
+    Surface(
+        onClick = onOpen,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(MinkaSpacing.s16),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
+                proposals.take(MAX_AVATARS).forEach { MinkaAvatar(initialsOf(it.proposer.name)) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    pluralStringResource(R.plurals.detail_view_proposals, proposals.size, proposals.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+                Text(
+                    stringResource(
+                        R.string.detail_proposal_offers,
+                        newest.proposer.name,
+                        inSentence(sideTitle(newest.offered)),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            }
+        }
+    }
 }
 
-/** Figma 4.02, adapted: a paused listing seen by someone else (no "Avisarme" action before phase 4). */
+private const val MAX_AVATARS = 3
+
+/** Figma 4.02: a paused or reserved listing seen by someone else; its bottom action says what to do instead. */
 @Composable
-private fun PausedNotice() {
+private fun StatusNotice(text: String) {
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -217,7 +264,7 @@ private fun PausedNotice() {
             horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
         ) {
             Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(stringResource(R.string.detail_paused_notice), style = MaterialTheme.typography.bodyMedium)
+            Text(text, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

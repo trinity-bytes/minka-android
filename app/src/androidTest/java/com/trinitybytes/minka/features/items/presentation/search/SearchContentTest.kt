@@ -127,7 +127,8 @@ class SearchContentTest {
         compose.onNodeWithText("Más cerca").assertIsDisplayed()
         compose.onNodeWithText("Más reciente").assertIsDisplayed()
         compose.onNodeWithText("Reputación mínima").assertDoesNotExist()
-        compose.onNodeWithText("Mejor calificado").assertDoesNotExist()
+        // Phase 4 brings the "Mejor calificado" sort back (scope finding 8); the 3.07 chips arrive with T4.
+        compose.onNodeWithText("Mejor calificado").assertExists()
         compose.onNodeWithText("Ver 24 resultados").performClick()
         compose.runOnIdle { assertEquals(true, applied) }
     }

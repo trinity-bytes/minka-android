@@ -12,6 +12,12 @@ import com.trinitybytes.minka.features.items.application.ResumeListing
 import com.trinitybytes.minka.features.items.application.UndoHideListing
 import com.trinitybytes.minka.features.items.domain.ItemsError
 import com.trinitybytes.minka.features.items.domain.Listing
+import com.trinitybytes.minka.features.items.domain.ListingStatus
+import com.trinitybytes.minka.features.exchanges.application.GetExchanges
+import com.trinitybytes.minka.features.exchanges.application.GetMyPendingProposal
+import com.trinitybytes.minka.features.exchanges.domain.Exchange
+import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
+import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -49,7 +55,41 @@ data class DetailUiState(
     val confirmingDelete: Boolean = false,
     /** An owner or hide action is running; the toolbar ignores taps meanwhile. */
     val acting: Boolean = false,
-)
+    /** 4.10: the viewer's pending proposal on this listing; the button reads "Ver tu propuesta" (finding 25). */
+    val myProposalId: String? = null,
+    /** 4.03: proposals the owner has not answered for this listing, newest first (finding 26). */
+    val receivedProposals: List<Exchange> = emptyList(),
+) {
+    /** Pause, resume and delete apply to active or paused listings; a reserved or traded one is an exchange's. */
+    val showsOwnerToolbar: Boolean get() = isOwner && phase == DetailPhase.Loaded &&
+        (listing?.status == ListingStatus.ACTIVE || listing?.status == ListingStatus.PAUSED)
+
+    /** Something sits over the bottom of the content: the owner toolbar or the visitor's action. */
+    val hasBottomBar: Boolean get() = phase == DetailPhase.Loaded && (showsOwnerToolbar || visitorAction != null)
+
+    /** What the visitor's bottom action does (4.01, 4.02, 4.10); none for the owner or a paused listing. */
+    val visitorAction: VisitorAction? get() {
+        val listing = listing ?: return null
+        if (isOwner) return null
+        return when (listing.status) {
+            ListingStatus.ACTIVE -> myProposalId?.let(VisitorAction::ViewProposal) ?: VisitorAction.Propose
+            ListingStatus.RESERVED -> VisitorAction.FindSimilar
+            ListingStatus.PAUSED, ListingStatus.TRADED -> null
+        }
+    }
+}
+
+/** The single bottom action a visitor gets on a listing. */
+sealed interface VisitorAction {
+    /** "Proponer intercambio" (scope finding 1: a plain filled button). */
+    data object Propose : VisitorAction
+
+    /** "Ver tu propuesta" opens the thread of [exchangeId]. */
+    data class ViewProposal(val exchangeId: String) : VisitorAction
+
+    /** 4.02 "Ver objetos similares" (D7: no "Avisarme" without push). */
+    data object FindSimilar : VisitorAction
+}
 
 /** One-shot results the screen turns into snackbars or navigation. */
 sealed interface DetailEvent {
@@ -78,6 +118,8 @@ class ListingDetailViewModel @AssistedInject constructor(
     private val hideListing: HideListing,
     private val undoHideListing: UndoHideListing,
     private val observeSession: ObserveSession,
+    private val getMyPendingProposal: GetMyPendingProposal,
+    private val getExchanges: GetExchanges,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -106,18 +148,48 @@ class ListingDetailViewModel @AssistedInject constructor(
                 is Outcome.Success -> {
                     val listing = result.value.value
                     val viewerId = observeSession().first()?.user?.id
+                    val isOwner = viewerId != null && viewerId == listing.owner.id
                     mutableState.update {
                         it.copy(
-                            phase = DetailPhase.Loaded,
+                            // 4.05 reads TRADED (scope finding 7): someone else's traded listing is gone.
+                            phase = if (listing.status == ListingStatus.TRADED && !isOwner) {
+                                DetailPhase.Unavailable
+                            } else {
+                                DetailPhase.Loaded
+                            },
                             listing = listing,
-                            isOwner = viewerId != null && viewerId == listing.owner.id,
+                            isOwner = isOwner,
                             offline = result.value.fromCache,
                         )
                     }
+                    refreshExchanges()
                 }
                 is Outcome.Failure -> mutableState.update {
                     it.copy(phase = failedPhase(result.error))
                 }
+            }
+        }
+    }
+
+    /**
+     * Reads what exchanges say about this listing: the visitor's pending proposal (4.10) or the owner's
+     * unanswered proposals (4.03). Runs again whenever the screen comes back, as after 6.03. A failure keeps
+     * what was known: the listing itself is still right.
+     */
+    fun refreshExchanges() {
+        val current = mutableState.value
+        val listing = current.listing ?: return
+        viewModelScope.launch {
+            if (current.isOwner) {
+                val exchanges = getExchanges() as? Outcome.Success ?: return@launch
+                val received = exchanges.value.value.filter {
+                    it.requested.id == listing.id && it.viewerRole == ExchangeRole.OWNER &&
+                        it.status == ExchangeStatus.PENDING
+                }
+                mutableState.update { it.copy(receivedProposals = received.sortedByDescending { e -> e.createdAt }) }
+            } else {
+                val pending = getMyPendingProposal(listing.id) as? Outcome.Success ?: return@launch
+                mutableState.update { it.copy(myProposalId = pending.value?.id) }
             }
         }
     }

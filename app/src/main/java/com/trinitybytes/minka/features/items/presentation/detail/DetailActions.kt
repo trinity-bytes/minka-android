@@ -13,4 +13,10 @@ data class DetailActions(
     val onConfirmDelete: () -> Unit = {},
     val onDismissDelete: () -> Unit = {},
     val onFindSimilar: () -> Unit = {},
+    /** 4.01 "Proponer intercambio": opens 6.01. */
+    val onPropose: () -> Unit = {},
+    /** 4.10 "Ver tu propuesta": opens the thread of the exchange id. */
+    val onViewProposal: (String) -> Unit = {},
+    /** 4.03 "Ver las N propuestas": Intercambios filtered by this listing (6.27). */
+    val onViewProposals: () -> Unit = {},
 )

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
+import com.trinitybytes.minka.features.exchanges.presentation.exchange
 import com.trinitybytes.minka.features.items.domain.Category
 import com.trinitybytes.minka.features.items.domain.Condition
 import com.trinitybytes.minka.features.items.domain.Listing
@@ -75,6 +76,52 @@ class ListingDetailScreenTest {
         compose.onAllNodesWithText("Pausar").assertCountEquals(0)
         compose.onNodeWithText("Carlos R.").performClick()
         assertEquals("carlos", opened)
+    }
+
+    @Test
+    fun visitorProposesAndSeesTheOwnerReputation() {
+        var proposed = false
+        show(loaded(owner = false), DetailActions(onPropose = { proposed = true }))
+
+        compose.onNodeWithText("Sin reseñas aún").assertIsDisplayed()
+        compose.onNodeWithText("Proponer intercambio").performClick()
+        assertEquals(true, proposed)
+    }
+
+    @Test
+    fun aPendingProposalOpensItsThread() {
+        var opened: String? = null
+        show(loaded(owner = false).copy(myProposalId = "ex-1"), DetailActions(onViewProposal = { opened = it }))
+
+        compose.onAllNodesWithText("Proponer intercambio").assertCountEquals(0)
+        compose.onNodeWithText("Ver tu propuesta").performClick()
+        assertEquals("ex-1", opened)
+    }
+
+    @Test
+    fun aReservedListingOffersSimilarObjects() {
+        var searched = false
+        show(loaded(owner = false, status = ListingStatus.RESERVED), DetailActions(onFindSimilar = { searched = true }))
+
+        compose.onNodeWithText("RESERVADA").assertIsDisplayed()
+        compose.onNodeWithText("Está reservada en un intercambio con otra persona.").assertIsDisplayed()
+        compose.onAllNodesWithText("Proponer intercambio").assertCountEquals(0)
+        compose.onNodeWithText("Ver objetos similares").performClick()
+        assertEquals(true, searched)
+    }
+
+    @Test
+    fun theOwnerOpensTheReceivedProposals() {
+        var opened = false
+        val proposal = exchange("ex-1", requestedId = "l1")
+        show(
+            loaded(owner = true).copy(receivedProposals = listOf(proposal)),
+            DetailActions(onViewProposals = { opened = true }),
+        )
+
+        compose.onNodeWithText("Lucía M. ofrece mesa").assertIsDisplayed()
+        compose.onNodeWithText("Ver la propuesta").performClick()
+        assertEquals(true, opened)
     }
 
     @Test

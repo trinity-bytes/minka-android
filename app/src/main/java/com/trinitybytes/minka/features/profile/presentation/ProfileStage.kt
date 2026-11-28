@@ -1,5 +1,7 @@
 package com.trinitybytes.minka.features.profile.presentation
 
+import com.trinitybytes.minka.features.items.domain.Reputation
+import com.trinitybytes.minka.features.items.presentation.component.reputationLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +30,8 @@ private val AvatarSize = 88.dp
 
 /**
  * The colored block that opens 11.01 and 11.02: a large avatar with the initials, the name and
- * "Miraflores · desde 2025". The trades, Eco-Puntos and reviews cards, and the "Raíz Verificada"
- * badge, wait for later phases and are not drawn.
+ * "Miraflores · desde 2025", and on 11.02 the [reputation] line (finding 8). The trades, Eco-Puntos and
+ * reviews cards, and the "Raíz Verificada" badge, wait for later phases and are not drawn.
  */
 @Composable
 internal fun ProfileStage(
@@ -39,6 +41,7 @@ internal fun ProfileStage(
     memberSince: Instant?,
     container: Color,
     modifier: Modifier = Modifier,
+    reputation: Reputation? = null,
 ) {
     Row(
         modifier = modifier
@@ -67,6 +70,13 @@ internal fun ProfileStage(
             if (line.isNotEmpty()) {
                 Text(
                     text = line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (reputation != null) {
+                Text(
+                    text = reputationLine(reputation),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

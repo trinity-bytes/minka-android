@@ -106,6 +106,7 @@ data class ExchangeDto(
     val blockedByViewer: Boolean = false,
     val blockedByCounterpart: Boolean = false,
     val lastMessage: MessageDto? = null,
+    val unreadCount: Int = 0,
 ) {
     fun toDomain() = Exchange(
         id = id,
@@ -125,6 +126,7 @@ data class ExchangeDto(
         blockedByViewer = blockedByViewer,
         blockedByCounterpart = blockedByCounterpart,
         lastMessage = lastMessage?.toDomain(),
+        unreadCount = unreadCount,
     )
 }
 

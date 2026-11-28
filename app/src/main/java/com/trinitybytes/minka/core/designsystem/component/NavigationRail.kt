@@ -3,7 +3,6 @@ package com.trinitybytes.minka.core.designsystem.component
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -32,7 +31,7 @@ fun MinkaNavigationRail(
             NavigationRailItem(
                 selected = item.selected,
                 onClick = item.onClick,
-                icon = { Icon(item.icon, contentDescription = null) },
+                icon = { MinkaNavigationIcon(item) },
                 label = { Text(item.label) },
                 colors = NavigationRailItemDefaults.colors(
                     indicatorColor = colors.indicator,

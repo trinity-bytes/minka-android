@@ -126,6 +126,7 @@ private fun OwnerListings(state: OwnerProfileUiState, onOpenListing: (String) ->
                 district = profile.owner.district,
                 memberSince = profile.owner.memberSince,
                 container = MinkaTheme.colors.skyContainer,
+                reputation = profile.owner.reputation,
             )
         }
         item(span = { GridItemSpan(maxLineSpan) }, contentType = "title") {

@@ -10,7 +10,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.test.espresso.Espresso
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation3.runtime.EntryProviderScope
@@ -38,7 +42,13 @@ private val standIns: EntryProviderScope<NavKey>.(ShellNavigator) -> Unit = { na
         }
     }
     entry<PushedKey> { Text("Detalle screen") }
-    entry<SearchTab> { Text("Buscar screen") }
+    entry<SearchTab> {
+        Column {
+            Text("Buscar screen")
+            Button(onClick = { navigator.showExchanges(above = PushedKey) }) { Text("Ir al intercambio") }
+        }
+    }
+    entry<ExchangesTab> { Text("Intercambios screen") }
     entry<ProfileTab> { Text("Perfil screen") }
 }
 
@@ -58,6 +68,28 @@ class MinkaShellTest {
         compose.onNode(hasText("Inicio") and hasClickAction()).performClick()
         compose.onNode(hasText("Publicar"), useUnmergedTree = true).assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(published) }
+    }
+
+    @Test fun intercambiosSitsBetweenBuscarAndPerfilWithItsBadge() {
+        compose.setContent { MinkaTheme { MinkaShell(tabEntries = standIns, exchangesBadge = 2) } }
+        val lefts = listOf("Inicio", "Buscar", "Intercambios", "Perfil").map {
+            compose.onNode(hasText(it) and hasClickAction()).getBoundsInRoot().left
+        }
+        assertEquals(lefts.sortedBy { it.value }, lefts)
+        compose.onNodeWithContentDescription("2 intercambios necesitan tu respuesta", useUnmergedTree = true)
+            .assertIsDisplayed()
+        compose.onNode(hasText("Intercambios") and hasClickAction()).performClick().assertIsSelected()
+        compose.onNodeWithText("Intercambios screen").assertIsDisplayed()
+    }
+
+    @Test fun irAlIntercambioOpensIntercambiosWithTheListUnderneath() {
+        compose.setContent { MinkaTheme { MinkaShell(tabEntries = standIns) } }
+        compose.onNode(hasText("Buscar") and hasClickAction()).performClick()
+        compose.onNodeWithText("Ir al intercambio").performClick()
+        compose.onNodeWithText("Detalle screen").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithText("Intercambios screen").assertIsDisplayed()
+        compose.onNode(hasText("Intercambios") and hasClickAction()).assertIsSelected()
     }
 
     @Test fun selectedTabSurvivesStateRestoration() {

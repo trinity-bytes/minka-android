@@ -174,6 +174,8 @@ data class Exchange(
     val blockedByCounterpart: Boolean = false,
     val lastMessage: Message? = null,
     val localClose: LocalCloseState? = null,
+    /** The counterpart's messages since the viewer last opened the thread (the count on a 6.04 row). */
+    val unreadCount: Int = 0,
 ) {
     val counterpart: Party get() = if (viewerRole == ExchangeRole.OWNER) proposer else owner
 
