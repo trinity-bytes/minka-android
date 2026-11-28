@@ -29,6 +29,9 @@ enum class SearchStage {
     Results,
 }
 
+/** The "Reputación mínima" chips of 3.07 (finding 36): "Todas", "3 o más", "4 o más", "4,5 o más". */
+val MIN_RATING_OPTIONS: List<Double?> = listOf(null, 3.0, 4.0, 4.5)
+
 /** Why the last search failed; the screen offers a retry for both. */
 enum class SearchError {
     Offline,
@@ -41,9 +44,11 @@ data class SearchFilters(
     val condition: Condition? = null,
     val distanceKm: Double? = null,
     val sort: SearchSort = SearchSort.NEAREST,
+    /** "Reputación mínima" (3.07); null is "Todas". Owners without an average stay in the results (D9). */
+    val minRating: Double? = null,
 ) {
-    /** The number in "Filtros · 3": category, minimum condition and distance. */
-    val activeCount: Int get() = listOfNotNull(category, condition, distanceKm).size
+    /** The number in "Filtros · 3": category, minimum condition, distance and minimum reputation. */
+    val activeCount: Int get() = listOfNotNull(category, condition, distanceKm, minRating).size
 }
 
 /** A title that matches the typed text, with what the viewer needs to pick it (Figma 3.02). */
@@ -186,9 +191,11 @@ class SearchViewModel @Inject constructor(
 
     fun retry() = runSearch()
 
-    /** "Quitar filtros" of the empty state: drops the category, condition and distance, keeps the text. */
+    /** "Quitar filtros" of the empty state: drops category, condition, distance and reputation, keeps the text. */
     fun removeFilters() {
-        change { it.copy(filters = it.filters.copy(category = null, condition = null, distanceKm = null)) }
+        change {
+            it.copy(filters = it.filters.copy(category = null, condition = null, distanceKm = null, minRating = null))
+        }
         runSearch()
     }
 
@@ -209,8 +216,12 @@ class SearchViewModel @Inject constructor(
 
     fun setDraftSort(sort: SearchSort) = editDraft { it.copy(sort = sort) }
 
-    /** "Limpiar": distance, condition and sort back to default. The category chosen in 3.01 stays. */
-    fun clearDraft() = editDraft { it.copy(condition = null, distanceKm = null, sort = SearchSort.NEAREST) }
+    fun setDraftMinRating(minRating: Double?) = editDraft { it.copy(minRating = minRating) }
+
+    /** "Limpiar": distance, condition, reputation and sort back to default. The category chosen in 3.01 stays. */
+    fun clearDraft() = editDraft {
+        it.copy(condition = null, distanceKm = null, sort = SearchSort.NEAREST, minRating = null)
+    }
 
     /** "Ver N resultados". */
     fun applyFilters() {
@@ -285,6 +296,7 @@ class SearchViewModel @Inject constructor(
         savedState[CONDITION_KEY] = state.filters.condition?.name
         savedState[DISTANCE_KEY] = state.filters.distanceKm
         savedState[SORT_KEY] = state.filters.sort.name
+        savedState[MIN_RATING_KEY] = state.filters.minRating
         savedState[STAGE_KEY] = state.stage.name
     }
 
@@ -295,6 +307,7 @@ class SearchViewModel @Inject constructor(
             condition = savedEnum<Condition>(CONDITION_KEY),
             distanceKm = savedState.get<Double>(DISTANCE_KEY),
             sort = savedEnum<SearchSort>(SORT_KEY) ?: SearchSort.NEAREST,
+            minRating = savedState.get<Double>(MIN_RATING_KEY),
         ),
         stage = savedEnum<SearchStage>(STAGE_KEY) ?: SearchStage.Browse,
     )
@@ -308,6 +321,7 @@ class SearchViewModel @Inject constructor(
         const val CONDITION_KEY = "search_condition"
         const val DISTANCE_KEY = "search_distance"
         const val SORT_KEY = "search_sort"
+        const val MIN_RATING_KEY = "search_min_rating"
         const val STAGE_KEY = "search_stage"
     }
 }
@@ -322,6 +336,7 @@ private fun queryOf(text: String, filters: SearchFilters) = SearchQuery(
     condition = filters.condition,
     distanceKm = filters.distanceKm,
     sort = filters.sort,
+    minRating = filters.minRating,
 )
 
 private fun ItemsError.toSearchError() =

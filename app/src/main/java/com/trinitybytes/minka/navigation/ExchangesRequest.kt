@@ -15,6 +15,10 @@ sealed interface ExchangesRequest {
     /** 6.26: the owner declined in 6.07; the list sends it once the undo snackbar is gone. */
     @Serializable
     data class Reject(val exchangeId: String, val counterpartName: String) : ExchangesRequest
+
+    /** 6.47: the rating was sent; the closed thread of [exchangeId] shows "Calificación enviada". */
+    @Serializable
+    data class Rated(val exchangeId: String) : ExchangesRequest
 }
 
 /** A request with the number that makes it new: the list handles each [id] once, also after recreation. */

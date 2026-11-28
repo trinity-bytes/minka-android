@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -92,6 +93,8 @@ import com.trinitybytes.minka.features.items.presentation.component.ListingPhoto
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import com.trinitybytes.minka.navigation.ExchangesRequest
+import com.trinitybytes.minka.navigation.LocalExchangesRequest
 import kotlinx.coroutines.launch
 
 /** What the thread can ask for; the stateless content receives it instead of a ViewModel. */
@@ -106,10 +109,14 @@ data class ThreadActions(
     val onOpenProfile: (String) -> Unit = {},
     /** "Ver objetos similares" after a rejection or expiry (6.30, 6.33). */
     val onFindSimilar: () -> Unit = {},
-    /** The three ways in to closing from 6.38 (T4 screens), with the exchange id. */
+    /** The three ways in to closing from 6.38, with the exchange id. */
     val onShowCode: (String) -> Unit = {},
     val onScanCode: (String) -> Unit = {},
     val onTypeCode: (String) -> Unit = {},
+    /** "Ver el cierre": a close saved on this device (6.15) or not registered (6.48). */
+    val onCloseStatus: (String) -> Unit = {},
+    /** "Calificar a Lucía" (6.49 → 6.17). */
+    val onRate: (String) -> Unit = {},
     val onDraftChange: (String) -> Unit = {},
     val onSend: () -> Unit = {},
     val onRetrySend: (String) -> Unit = {},
@@ -154,6 +161,7 @@ fun ExchangeThreadScreen(
             ThreadEvent.ActionFailed -> scope.launch { snackbar.showSnackbar(failed) }
         }
     }
+    RatedNotice(route.exchangeId, snackbar)
     ExchangeThreadContent(
         state = state,
         actions = actions.copy(
@@ -563,7 +571,15 @@ private fun BottomArea(
         exchange.status.isFinal -> FinalAction(exchange, actions)
         else -> Column {
             if (state.canAnswer) AnswerBar(state.acting, actions.onAccept) { actions.onReject(exchange) }
-            if (state.meetingFixed) {
+            if (state.meetingFixed && exchange.localClose != null) {
+                MinkaButton(
+                    stringResource(R.string.thread_close_status),
+                    onClick = { actions.onCloseStatus(exchange.id) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = MinkaSpacing.s16, vertical = MinkaSpacing.s8),
+                    style = MinkaButtonStyle.Tonal,
+                    size = MinkaButtonSize.Large,
+                )
+            } else if (state.meetingFixed) {
                 MinkaButton(
                     stringResource(R.string.meeting_close),
                     onClick = onClose,
@@ -600,15 +616,33 @@ private fun FinalAction(exchange: Exchange, actions: ThreadActions) {
         similar -> stringResource(R.string.thread_find_similar) to actions.onFindSimilar
         exchange.status == ExchangeStatus.CANCELLED && mine != null ->
             stringResource(R.string.thread_view_my_listing) to { actions.onOpenListing(mine.id) }
-        // TODO(T4): a completed exchange offers "Calificar a Lucía" (6.17) here.
+        // 6.49 (finding 18): "Más tarde" leaves the way back to rating in the closed thread.
+        exchange.status == ExchangeStatus.COMPLETED && !exchange.viewerRated ->
+            stringResource(R.string.closing_rate, firstName(exchange.counterpart.name)) to
+                { actions.onRate(exchange.id) }
         else -> return
     }
     MinkaButton(
         label,
         onClick = action,
         modifier = Modifier.fillMaxWidth().padding(MinkaSpacing.s16),
+        leadingIcon = Icons.Rounded.Star.takeIf { exchange.status == ExchangeStatus.COMPLETED },
         size = MinkaButtonSize.Large,
     )
+}
+
+/** 6.47: after rating, the closed thread says "Calificación enviada" once, also after recreation. */
+@Composable
+private fun RatedNotice(exchangeId: String, snackbar: SnackbarHostState) {
+    val request = LocalExchangesRequest.current
+    var handled by rememberSaveable { mutableStateOf(0) }
+    val sent = stringResource(R.string.rate_sent)
+    LaunchedEffect(request) {
+        val rated = request?.request as? ExchangesRequest.Rated ?: return@LaunchedEffect
+        if (rated.exchangeId != exchangeId || request.id <= handled) return@LaunchedEffect
+        handled = request.id
+        snackbar.showSnackbar(sent)
+    }
 }
 
 @Composable

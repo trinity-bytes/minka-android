@@ -254,4 +254,110 @@
     <string name="close_scan_body">Abre el lector de códigos</string>
     <string name="close_type">Escribir el código</string>
     <string name="close_type_body">Si no se puede escanear, escribe el de %1$s</string>
+
+    <!-- Closing, 6.12–6.15 and 6.41–6.48 (D1–D3, findings 11, 12, 16, 24, 30, 31, 34). -->
+    <string name="closing_show_title">Muestra este código</string>
+    <string name="closing_show_body">Pídele a %1$s que lo escanee desde su app para cerrar el intercambio.</string>
+    <string name="closing_qr_description">Código QR para cerrar el intercambio</string>
+    <string name="closing_waiting_scan">Esperando que %1$s escanee…</string>
+    <string name="closing_scan_instead">Escanear en su lugar</string>
+    <string name="closing_scan_title">Escanea el código de %1$s</string>
+    <string name="closing_scan_body">Pídele a %1$s que abra «Mostrar mi código» en este intercambio y apunta al código QR.</string>
+    <string name="closing_scan_open">Abrir el lector</string>
+    <string name="closing_scan_other_title">Este código no es de este intercambio</string>
+    <string name="closing_scan_other_body">Pídele a %1$s que abra este intercambio en su app y te muestre su código.</string>
+    <string name="closing_scan_again">Volver a escanear</string>
+    <string name="closing_scanner_unavailable">No pudimos abrir el lector. Escribe el código.</string>
+    <string name="closing_type_title">Ingresa el código</string>
+    <string name="closing_type_body">Si no puedes escanear, escribe el código que aparece en el teléfono de %1$s.</string>
+    <string name="closing_type_label">Código de %1$s</string>
+    <string name="closing_type_example">Ej.: %1$s</string>
+    <string name="closing_type_error">Este código no coincide. Revisa el teléfono de %1$s.</string>
+    <string name="closing_type_incomplete">Escribe los 4 caracteres del código.</string>
+    <string name="closing_continue">Continuar</string>
+    <string name="closing_confirm_title">Confirma el intercambio</string>
+    <string name="closing_gives">Entregas: %1$s</string>
+    <string name="closing_gets">Recibes: %1$s</string>
+    <string name="closing_counterpart_confirmed">%1$s ya confirmó</string>
+    <string name="closing_confirm">Confirmar intercambio</string>
+    <string name="closing_not_yet">Todavía no</string>
+    <string name="closing_waiting_title">Esperando a %1$s</string>
+    <string name="closing_you_confirmed">Confirmaste el intercambio</string>
+    <string name="closing_waiting_other">Esperando que %1$s confirme…</string>
+    <string name="closing_back_to_thread">Volver al hilo</string>
+    <string name="closing_completed_title">¡Trueque completado!</string>
+    <string name="closing_completed_body">Tú y %1$s confirmaron el intercambio. ¡Que lo disfruten!</string>
+    <string name="closing_gave">Entregaste: %1$s</string>
+    <string name="closing_got">Recibiste: %1$s</string>
+    <string name="closing_rate">Calificar a %1$s</string>
+    <string name="closing_go_exchanges">Ir a Intercambios</string>
+    <string name="closing_saved_title">Cierre guardado</string>
+    <string name="closing_saved_body">Estás sin conexión, pero verificamos el código de %1$s en tu teléfono. Se enviará solo cuando vuelvas a tener conexión.</string>
+    <string name="closing_failed_title">No pudimos registrar el cierre</string>
+    <string name="closing_failed_body">Tu confirmación no llegó a Mink\'a. Revisa tu conexión y vuelve a intentarlo, o escríbele a %1$s para coordinar.</string>
+    <string name="closing_retry">Reintentar</string>
+    <string name="closing_write_to">Escribir a %1$s</string>
+    <string name="closing_needs_connection">Sin conexión. Con el código escrito, uno de los dos debe estar en línea.</string>
+    <string name="closing_unavailable_title">Este intercambio ya no se puede cerrar</string>
+    <string name="closing_unavailable_body">Vuelve al hilo para ver en qué quedó.</string>
+    <string name="thread_close_status">Ver el cierre</string>
+    <string name="exchanges_row_pending_send">Pendiente de enviar</string>
+    <string name="exchanges_row_close_failed">Cierre no registrado</string>
+
+    <!-- Rating, 6.17, 6.46, 6.47 (findings 18, 37). -->
+    <string name="rate_title">¿Cómo te fue con %1$s?</string>
+    <string name="rate_subtitle">%1$s · %2$s</string>
+    <plurals name="rate_star">
+        <item quantity="one">%1$d estrella</item>
+        <item quantity="many">%1$d estrellas</item>
+        <item quantity="other">%1$d estrellas</item>
+    </plurals>
+    <string name="rate_stars_group">Calificación</string>
+    <string name="rate_label_1">Mal</string>
+    <string name="rate_label_2">Regular</string>
+    <string name="rate_label_3">Bien</string>
+    <string name="rate_label_4">Muy bien</string>
+    <string name="rate_label_5">Excelente</string>
+    <string name="rate_error">Elige de 1 a 5 estrellas</string>
+    <string name="rate_comment_label">Comentario (máx. 200)</string>
+    <string name="rate_comment_hint">Cuenta cómo fue el encuentro</string>
+    <string name="rate_comment_count">%1$d / %2$d</string>
+    <string name="rate_send">Enviar calificación</string>
+    <string name="rate_later">Más tarde</string>
+    <string name="rate_sent">Calificación enviada</string>
+
+    <!-- Reviews, 11.04 and 11.13 (finding 35, D9, E6). -->
+    <string name="reviews_title">Reseñas de %1$s</string>
+    <plurals name="reviews_count">
+        <item quantity="one">%1$d reseña</item>
+        <item quantity="many">%1$d reseñas</item>
+        <item quantity="other">%1$d reseñas</item>
+    </plurals>
+    <string name="reviews_out_of_five">%1$d de 5</string>
+    <string name="reviews_average_description">Promedio %1$s de 5</string>
+    <plurals name="reviews_bar_description">
+        <item quantity="one">%1$d estrella: %2$d</item>
+        <item quantity="many">%1$d estrellas: %2$d</item>
+        <item quantity="other">%1$d estrellas: %2$d</item>
+    </plurals>
+    <string name="reviews_no_average">El promedio aparece desde 3 reseñas.</string>
+    <string name="reviews_empty_title">Aún no hay reseñas</string>
+    <string name="reviews_empty_body">%1$s recibirá reseñas cuando cierre sus primeros intercambios.</string>
+    <string name="reviews_today">hoy</string>
+    <string name="reviews_yesterday">ayer</string>
+    <plurals name="reviews_days_ago">
+        <item quantity="one">hace %1$d día</item>
+        <item quantity="many">hace %1$d días</item>
+        <item quantity="other">hace %1$d días</item>
+    </plurals>
+    <plurals name="reviews_weeks_ago">
+        <item quantity="one">hace %1$d semana</item>
+        <item quantity="many">hace %1$d semanas</item>
+        <item quantity="other">hace %1$d semanas</item>
+    </plurals>
+    <plurals name="reviews_months_ago">
+        <item quantity="one">hace %1$d mes</item>
+        <item quantity="many">hace %1$d meses</item>
+        <item quantity="other">hace %1$d meses</item>
+    </plurals>
 </resources>

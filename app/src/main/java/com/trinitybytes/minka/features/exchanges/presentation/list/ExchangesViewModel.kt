@@ -146,6 +146,8 @@ class ExchangesViewModel @Inject constructor(
                 selectTab(ExchangesTabKind.ACTIVE)
             }
             is ExchangesRequest.Reject -> reject(PendingReject(request.exchangeId, request.counterpartName))
+            // The thread on top shows it (6.47); the list has nothing to do.
+            is ExchangesRequest.Rated -> Unit
         }
     }
 

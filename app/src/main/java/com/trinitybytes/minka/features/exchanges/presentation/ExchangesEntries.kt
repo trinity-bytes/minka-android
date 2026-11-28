@@ -7,7 +7,11 @@ import androidx.navigation3.runtime.NavKey
 import com.trinitybytes.minka.features.exchanges.presentation.list.ExchangesScreen
 import com.trinitybytes.minka.features.exchanges.presentation.propose.ProposalSentScreen
 import com.trinitybytes.minka.features.exchanges.presentation.propose.ProposeScreen
-import com.trinitybytes.minka.features.exchanges.presentation.thread.ClosingPlaceholder
+import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingMode
+import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingRoute
+import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingScreen
+import com.trinitybytes.minka.features.exchanges.presentation.rating.RateRoute
+import com.trinitybytes.minka.features.exchanges.presentation.rating.RateScreen
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ExchangeThreadScreen
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ThreadActions
 import com.trinitybytes.minka.features.items.presentation.detail.ListingDetailRoute
@@ -20,18 +24,6 @@ import kotlinx.serialization.Serializable
 /** One exchange thread (finding 15): the detail pane of the Intercambios list-detail scene (T5 wires ≥840dp). */
 @Serializable
 data class ExchangeThreadRoute(val exchangeId: String) : NavKey
-
-/** 6.12 "Mostrar mi código" (T4). */
-@Serializable
-data class ClosingCodeRoute(val exchangeId: String) : NavKey
-
-/** 6.13 "Escanear el de Lucía" with the Google code scanner (T4, D2). */
-@Serializable
-data class ScanCodeRoute(val exchangeId: String) : NavKey
-
-/** 6.14 "Escribir el código" (T4). */
-@Serializable
-data class TypeCodeRoute(val exchangeId: String) : NavKey
 
 /** 6.01: choose what to offer for [listingId]. */
 @Serializable
@@ -60,8 +52,7 @@ fun EntryProviderScope<NavKey>.exchangesEntries(navigator: ShellNavigator) {
     entry<ExchangesTab>(metadata = ListDetailSceneStrategy.listPane()) {
         ExchangesScreen(
             onOpenThread = { id -> navigator.open(ExchangeThreadRoute(id)) },
-            // TODO(T4): "Calificar" opens 6.17; until then it opens the closed thread.
-            onRate = { id -> navigator.open(ExchangeThreadRoute(id)) },
+            onRate = { id -> navigator.open(RateRoute(id)) },
             onExplore = navigator::openSearch,
         )
     }
@@ -76,16 +67,32 @@ fun EntryProviderScope<NavKey>.exchangesEntries(navigator: ShellNavigator) {
                 },
                 onOpenProfile = { personId -> navigator.open(OwnerProfileRoute(personId)) },
                 onFindSimilar = navigator::openSearch,
-                onShowCode = { id -> navigator.open(ClosingCodeRoute(id)) },
-                onScanCode = { id -> navigator.open(ScanCodeRoute(id)) },
-                onTypeCode = { id -> navigator.open(TypeCodeRoute(id)) },
+                onShowCode = { id -> navigator.open(ClosingRoute(id, ClosingMode.SHOW)) },
+                onScanCode = { id -> navigator.open(ClosingRoute(id, ClosingMode.SCAN)) },
+                onTypeCode = { id -> navigator.open(ClosingRoute(id, ClosingMode.TYPE)) },
+                onCloseStatus = { id -> navigator.open(ClosingRoute(id, ClosingMode.STATUS)) },
+                onRate = { id -> navigator.open(RateRoute(id)) },
             ),
         )
     }
-    // TODO(T4): 6.12, 6.13 and 6.14 replace these placeholders, which only lead back to the thread.
-    entry<ClosingCodeRoute> { ClosingPlaceholder(onBack = navigator::back) }
-    entry<ScanCodeRoute> { ClosingPlaceholder(onBack = navigator::back) }
-    entry<TypeCodeRoute> { ClosingPlaceholder(onBack = navigator::back) }
+    entry<ClosingRoute> { key ->
+        ClosingScreen(
+            route = key,
+            onBack = navigator::back,
+            onRate = { id -> navigator.replace(RateRoute(id)) },
+            onOpenExchanges = { navigator.showExchanges() },
+        )
+    }
+    entry<RateRoute> { key ->
+        RateScreen(
+            route = key,
+            onBack = navigator::back,
+            // 6.47: the closed thread over the list, where "Calificación enviada" shows.
+            onSent = {
+                navigator.showExchanges(ExchangesRequest.Rated(key.exchangeId), above = ExchangeThreadRoute(key.exchangeId))
+            },
+        )
+    }
     entry<ProposeRoute> { key ->
         ProposeScreen(
             route = key,

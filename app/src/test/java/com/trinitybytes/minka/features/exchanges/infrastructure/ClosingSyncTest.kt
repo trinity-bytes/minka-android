@@ -1,0 +1,84 @@
+package com.trinitybytes.minka.features.exchanges.infrastructure
+
+import com.trinitybytes.minka.features.exchanges.application.ObserveExchanges
+import com.trinitybytes.minka.features.exchanges.application.RetryClose
+import com.trinitybytes.minka.features.exchanges.domain.CloseResult
+import com.trinitybytes.minka.features.exchanges.domain.CodeEntry
+import com.trinitybytes.minka.features.exchanges.domain.Exchange
+import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
+import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
+import com.trinitybytes.minka.features.exchanges.domain.LocalCloseState
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 6.15 and 6.48 (finding 30, D3): how a close confirmed offline reaches the server. */
+class ClosingSyncTest {
+    private val harness = ExchangesHarness()
+    private val repository = harness.repository
+
+    /** Lucía owns, Ana proposed; a meeting is fixed and Ana is signed in with the thread cached. */
+    private suspend fun meetingFixed(): Exchange {
+        val requested = harness.publishAs("lucia", "Lámpara")
+        val offered = harness.publishAs("ana", "Libro")
+        harness.signInAs("ana")
+        val exchange = repository.propose(requested.id, listOf(offered.id), null).ok()
+        harness.signInAs("lucia")
+        repository.accept(exchange.id).ok()
+        harness.signInAs("ana")
+        val point = repository.safePoints().ok().first()
+        val meeting = repository.proposeMeeting(exchange.id, point.id, harness.clock.now.plus(1, ChronoUnit.DAYS)).ok()
+        harness.signInAs("lucia")
+        repository.acceptMeeting(exchange.id, meeting.meeting!!.id).ok()
+        harness.signInAs("ana")
+        repository.thread(exchange.id).ok()
+        return exchange
+    }
+
+    private suspend fun luciaPayload(id: String): String {
+        harness.signInAs("lucia")
+        val code = repository.closingCode(id).ok()
+        harness.signInAs("ana")
+        return code.payload
+    }
+
+    @Test
+    fun `the exchanges list sends a close saved offline once the connection is back`() = runTest {
+        val exchange = meetingFixed()
+        val payload = luciaPayload(exchange.id)
+        harness.offline = true
+        assertEquals(CloseResult.PendingSync, repository.confirmClose(exchange.id, CodeEntry.Scanned(payload)).ok())
+        harness.offline = false
+
+        val list = ObserveExchanges(repository)().first().ok().value
+
+        assertTrue(repository.pendingCloses().isEmpty())
+        val synced = list.single { it.id == exchange.id }
+        assertEquals(ExchangeStatus.CLOSING, synced.status)
+        assertNull(synced.localClose)
+    }
+
+    @Test
+    fun `Reintentar sends a failed close again and clears it on success (6_48)`() = runTest {
+        val exchange = meetingFixed()
+        val code = luciaPayload(exchange.id).split("|")[2]
+        harness.cache.savePendingCloses("ana", listOf(PendingCloseDto(exchange.id, code, attempts = 3, failed = true)))
+        assertEquals(LocalCloseState.SYNC_FAILED, repository.thread(exchange.id).ok().value.exchange.localClose)
+
+        val result = RetryClose(repository)(exchange.id).ok() as CloseResult.Recorded
+
+        assertEquals(ExchangeStatus.CLOSING, result.exchange.status)
+        assertTrue(repository.pendingCloses().isEmpty())
+        assertNull(repository.thread(exchange.id).ok().value.exchange.localClose)
+    }
+
+    @Test
+    fun `Reintentar without a saved close is refused`() = runTest {
+        val exchange = meetingFixed()
+        assertEquals(ExchangesError.InvalidState, RetryClose(repository)(exchange.id).failure())
+    }
+}

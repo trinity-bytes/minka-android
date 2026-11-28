@@ -128,12 +128,24 @@ class KtorExchangesRepository @Inject constructor(
                     ?: return@withSession Outcome.Failure(ExchangesError.WrongCode)
             }
             when (val result = postClose(session, id, code)) {
-                is Outcome.Success -> Outcome.Success(CloseResult.Recorded(result.value))
+                is Outcome.Success -> {
+                    forgetPendingClose(session, id)
+                    Outcome.Success(CloseResult.Recorded(result.value))
+                }
                 is Outcome.Failure ->
                     if (result.error == ExchangesError.Offline && scanned != null) closeOffline(session, scanned)
                     else result
             }
         }
+
+    /** A close the server recorded no longer waits on this device ("Reintentar" of 6.48 succeeded). */
+    private suspend fun forgetPendingClose(session: Session, id: String) {
+        val viewer = session.user.id
+        val pending = safely { cache.pendingCloses(viewer) } ?: return
+        if (pending.any { it.exchangeId == id }) {
+            safely { cache.savePendingCloses(viewer, pending.filterNot { it.exchangeId == id }) }
+        }
+    }
 
     /** D3: offline, only a scan whose signature the cached key confirms is kept for later. */
     private suspend fun closeOffline(session: Session, scanned: ClosingCode): ExchangesOutcome<CloseResult> {

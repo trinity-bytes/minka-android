@@ -27,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -38,7 +40,8 @@ import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 /**
  * Figma code input (1.14–1.15): one 60 dp box per digit, 8 dp apart. The next box to fill gets a
  * 2 dp primary border while focused; in error every box gets a 2 dp error border. One hidden text
- * field takes the input, so pasting a whole code works.
+ * field takes the input, so pasting a whole code works. Digits by default; the closing code of an exchange
+ * (6.14) passes [accept] and [keyboardType] for letters too, and [textStyle] for its tabular face (E5).
  */
 @Composable
 fun MinkaCodeInput(
@@ -50,13 +53,16 @@ fun MinkaCodeInput(
     isError: Boolean = false,
     enabled: Boolean = true,
     onDone: () -> Unit = {},
+    accept: (Char) -> Boolean = Char::isDigit,
+    keyboardType: KeyboardType = KeyboardType.NumberPassword,
+    textStyle: TextStyle = MaterialTheme.typography.headlineSmall,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val scheme = MaterialTheme.colorScheme
     BasicTextField(
         value = value,
-        onValueChange = { onValueChange(it.filter(Char::isDigit).take(length)) },
+        onValueChange = { onValueChange(it.filter(accept).take(length)) },
         modifier = modifier
             .fillMaxWidth()
             .semantics {
@@ -65,7 +71,16 @@ fun MinkaCodeInput(
             },
         enabled = enabled,
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+        keyboardOptions = if (keyboardType == KeyboardType.NumberPassword) {
+            KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done)
+        } else {
+            KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                autoCorrectEnabled = false,
+                keyboardType = keyboardType,
+                imeAction = ImeAction.Done,
+            )
+        },
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         interactionSource = interaction,
         decorationBox = {
@@ -88,7 +103,7 @@ fun MinkaCodeInput(
                         value.getOrNull(index)?.let { digit ->
                             Text(
                                 text = digit.toString(),
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = textStyle,
                                 color = scheme.onSurface.let { if (enabled) it else it.copy(alpha = MinkaDisabled.ContentAlpha) },
                             )
                         }

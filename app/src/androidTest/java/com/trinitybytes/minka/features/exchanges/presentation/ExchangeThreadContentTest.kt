@@ -89,4 +89,29 @@ class ExchangeThreadContentTest {
         compose.onNodeWithContentDescription("Los 4 pasos completados").assertIsDisplayed()
         compose.onNodeWithText("Finalizado").assertIsDisplayed()
     }
+
+    @Test fun aCompletedUnratedThreadOffersCalificar() {
+        var rated: String? = null
+        show(exchange("ex", status = ExchangeStatus.COMPLETED), ThreadActions(onRate = { rated = it }))
+        compose.onNodeWithText("Calificar a Lucía").performClick()
+        compose.runOnIdle { assertEquals("ex", rated) }
+    }
+
+    @Test fun aRatedCompletedThreadOffersNothing() {
+        show(exchange("ex", status = ExchangeStatus.COMPLETED, viewerRated = true), ThreadActions())
+        compose.onNodeWithText("Calificar a Lucía").assertDoesNotExist()
+    }
+
+    @Test fun aCloseSavedOfflineLeadsToItsStatusInsteadOfClosingAgain() {
+        var status: String? = null
+        show(
+            exchange("ex", status = ExchangeStatus.MEETING_FIXED).copy(
+                localClose = com.trinitybytes.minka.features.exchanges.domain.LocalCloseState.PENDING_SYNC,
+            ),
+            ThreadActions(onCloseStatus = { status = it }),
+        )
+        compose.onNodeWithText("Cerrar el intercambio").assertDoesNotExist()
+        compose.onNodeWithText("Ver el cierre").performClick()
+        compose.runOnIdle { assertEquals("ex", status) }
+    }
 }

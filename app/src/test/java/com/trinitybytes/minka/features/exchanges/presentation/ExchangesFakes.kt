@@ -165,12 +165,55 @@ class FakeExchangesRepository : ExchangesRepository {
         return Outcome.Success(exchanges[index])
     }
 
-    override suspend fun closingCode(id: String): ExchangesOutcome<ClosingCode> = unused()
-    override suspend fun confirmClose(id: String, entry: CodeEntry?): ExchangesOutcome<CloseResult> = unused()
-    override suspend fun pendingCloses(): List<PendingClose> = unused()
-    override suspend fun syncPendingCloses(): List<PendingClose> = unused()
-    override suspend fun rate(id: String, rating: Rating): ExchangesOutcome<Exchange> = unused()
-    override suspend fun reviewsOf(personId: String): ExchangesOutcome<Reviews> = unused()
+    /** The code 6.12 shows for every exchange. */
+    var closingCode = "MNK-TR-7KPW"
+
+    override suspend fun closingCode(id: String): ExchangesOutcome<ClosingCode> {
+        calls += "closingCode:$id"
+        return actionFailure?.let { Outcome.Failure(it) } ?: Outcome.Success(ClosingCode(id, closingCode, "token"))
+    }
+
+    /** When set, the next confirmations answer this instead of recording the viewer's confirmation. */
+    var closeOutcome: ExchangesOutcome<CloseResult>? = null
+
+    override suspend fun confirmClose(id: String, entry: CodeEntry?): ExchangesOutcome<CloseResult> {
+        calls += "confirmClose:$id:$entry"
+        closeOutcome?.let { return it }
+        return when (val updated = update(id) { it.copy(confirmedBy = it.confirmedBy + it.viewerRole).closed() }) {
+            is Outcome.Success -> Outcome.Success(CloseResult.Recorded(updated.value))
+            is Outcome.Failure -> updated
+        }
+    }
+
+    private fun Exchange.closed() = copy(
+        status = if (confirmedBy.size == 2) ExchangeStatus.COMPLETED else ExchangeStatus.CLOSING,
+        localClose = null,
+        updatedAt = updatedAt.plusSeconds(1),
+    )
+
+    var pending = emptyList<PendingClose>()
+
+    override suspend fun pendingCloses(): List<PendingClose> {
+        calls += "pendingCloses"
+        return pending
+    }
+    override suspend fun syncPendingCloses(): List<PendingClose> {
+        calls += "syncPendingCloses"
+        return emptyList()
+    }
+    val ratings = mutableListOf<Pair<String, Rating>>()
+
+    override suspend fun rate(id: String, rating: Rating): ExchangesOutcome<Exchange> {
+        calls += "rate:$id"
+        ratings += id to rating
+        return update(id) { it.copy(viewerRated = true, updatedAt = it.updatedAt.plusSeconds(1)) }
+    }
+    var reviews: ExchangesOutcome<Reviews> = Outcome.Success(Reviews(com.trinitybytes.minka.features.items.domain.Reputation.None, emptyList()))
+
+    override suspend fun reviewsOf(personId: String): ExchangesOutcome<Reviews> {
+        calls += "reviewsOf:$personId"
+        return reviews
+    }
     override suspend fun block(personId: String): ExchangesOutcome<Unit> = setBlocked("block", personId, true)
 
     override suspend fun unblock(personId: String): ExchangesOutcome<Unit> = setBlocked("unblock", personId, false)
@@ -179,9 +222,15 @@ class FakeExchangesRepository : ExchangesRepository {
         calls += "$call:$personId"
         actionFailure?.let { return Outcome.Failure(it) }
         exchanges.replaceAll { if (it.counterpart.id == personId) it.copy(blockedByViewer = blocked) else it }
+        if (blocked) this.blocked += personId else this.blocked -= personId
         return Outcome.Success(Unit)
     }
-    override suspend fun blockedPeople(): ExchangesOutcome<Set<String>> = unused()
+    val blocked = mutableSetOf<String>()
+
+    override suspend fun blockedPeople(): ExchangesOutcome<Set<String>> {
+        calls += "blockedPeople"
+        return Outcome.Success(blocked.toSet())
+    }
 
     private fun unused(): Nothing = error("The presentation never calls this")
 }

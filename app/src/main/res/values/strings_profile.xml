@@ -52,4 +52,13 @@
     <string name="owner_profile_not_found_title">Este perfil no está disponible</string>
     <string name="owner_profile_not_found_body">Puede que la persona ya no esté en Mink\'a.</string>
     <string name="owner_profile_back">Volver</string>
+
+    <!-- 11.02 and 11.14: reviews tab and blocking (D8). -->
+    <string name="owner_profile_more">Más opciones</string>
+    <string name="owner_profile_block">Bloquear</string>
+    <string name="owner_profile_unblock">Desbloquear</string>
+    <string name="owner_profile_tab_reviews">Reseñas</string>
+    <string name="owner_profile_blocked">Bloqueaste a %1$s</string>
+    <string name="owner_profile_unblocked">Desbloqueaste a %1$s</string>
+    <string name="owner_profile_reviews_failed">No pudimos cargar las reseñas.</string>
 </resources>

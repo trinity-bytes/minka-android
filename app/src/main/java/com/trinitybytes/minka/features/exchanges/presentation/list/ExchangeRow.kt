@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.component.MinkaBadge
+import com.trinitybytes.minka.core.designsystem.component.MinkaBadgeTone
 import com.trinitybytes.minka.core.designsystem.component.MinkaButton
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonStyle
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
@@ -32,6 +33,7 @@ import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
+import com.trinitybytes.minka.features.exchanges.domain.LocalCloseState
 import com.trinitybytes.minka.features.exchanges.presentation.components.RowTime
 import com.trinitybytes.minka.features.exchanges.presentation.components.TradePair
 import com.trinitybytes.minka.features.exchanges.presentation.components.inSentence
@@ -83,6 +85,14 @@ internal fun ExchangeRow(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 MinkaBadge(stringResource(exchange.badge.labelRes), tone = exchange.badge.tone)
+                // Finding 30: a close confirmed offline waits on this device, or could not be registered.
+                when (exchange.localClose) {
+                    LocalCloseState.PENDING_SYNC ->
+                        MinkaBadge(stringResource(R.string.exchanges_row_pending_send), tone = MinkaBadgeTone.Neutral)
+                    LocalCloseState.SYNC_FAILED ->
+                        MinkaBadge(stringResource(R.string.exchanges_row_close_failed), tone = MinkaBadgeTone.Error)
+                    null -> Unit
+                }
                 Text(
                     text = when {
                         !receivedProposal -> exchange.counterpart.name

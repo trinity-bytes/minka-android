@@ -78,6 +78,9 @@ internal fun FilterChips(
         filters.condition?.let { condition ->
             MinkaFilterChip(stringResource(condition.labelRes), selected = false, onClick = onOpenFilters)
         }
+        filters.minRating?.let { minRating ->
+            MinkaFilterChip(minRatingLabel(minRating), selected = false, onClick = onOpenFilters)
+        }
         filters.category?.let { category ->
             MinkaFilterChip(stringResource(category.labelRes), selected = false, onClick = onOpenFilters)
         }

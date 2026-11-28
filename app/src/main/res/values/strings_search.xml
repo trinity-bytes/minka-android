@@ -29,6 +29,9 @@
     <string name="search_sheet_distance_unlimited">Distancia · sin límite</string>
     <string name="search_sheet_distance_slider">Distancia máxima</string>
     <string name="search_sheet_condition">Estado mínimo</string>
+    <string name="search_sheet_min_rating">Reputación mínima</string>
+    <string name="search_min_rating_any">Todas</string>
+    <string name="search_min_rating_at_least">%1$s o más</string>
     <string name="search_sheet_sort">Ordenar por</string>
     <string name="search_sort_nearest">Más cerca</string>
     <string name="search_sort_newest">Más reciente</string>

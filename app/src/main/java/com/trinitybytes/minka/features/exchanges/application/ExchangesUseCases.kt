@@ -2,11 +2,13 @@ package com.trinitybytes.minka.features.exchanges.application
 
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.core.domain.map
+import com.trinitybytes.minka.features.exchanges.domain.CloseResult
 import com.trinitybytes.minka.features.exchanges.domain.CodeEntry
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeThread
+import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesOutcome
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesRepository
 import com.trinitybytes.minka.features.exchanges.domain.Rating
@@ -30,10 +32,15 @@ class GetExchanges @Inject constructor(private val repository: ExchangesReposito
     suspend operator fun invoke() = repository.exchanges()
 }
 
-/** The list, fetched now and then every [every] while collected (6.04 and the navigation badge). */
+/**
+ * The list, fetched now and then every [every] while collected (6.04). Each fetch first sends the closes
+ * confirmed offline (6.15, "Se enviará solo cuando vuelvas a tener conexión"), so a row leaves "Pendiente de
+ * enviar" as soon as the connection is back.
+ */
 class ObserveExchanges @Inject constructor(private val repository: ExchangesRepository) {
     operator fun invoke(every: Duration = EXCHANGES_POLL_INTERVAL) = flow {
         while (true) {
+            repository.syncPendingCloses()
             emit(repository.exchanges())
             delay(every)
         }
@@ -140,6 +147,15 @@ class ConfirmClose @Inject constructor(private val repository: ExchangesReposito
 /** Sends the closes confirmed offline (6.15) once the connection is back. */
 class SyncPendingCloses @Inject constructor(private val repository: ExchangesRepository) {
     suspend operator fun invoke() = repository.syncPendingCloses()
+}
+
+/** "Reintentar" of 6.48: sends the close saved on this device again, with the code it was confirmed with. */
+class RetryClose @Inject constructor(private val repository: ExchangesRepository) {
+    suspend operator fun invoke(id: String): ExchangesOutcome<CloseResult> {
+        val saved = repository.pendingCloses().firstOrNull { it.exchangeId == id }
+            ?: return Outcome.Failure(ExchangesError.InvalidState)
+        return repository.confirmClose(id, CodeEntry.Typed(saved.code))
+    }
 }
 
 /** Rates the other person after completing (6.17); validates 1 to 5 stars. */
