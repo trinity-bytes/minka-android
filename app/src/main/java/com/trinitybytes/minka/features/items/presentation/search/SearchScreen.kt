@@ -192,22 +192,18 @@ private fun ResultsContent(
         verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
     ) {
         FilterChips(state.filters, actions.onOpenFilters)
-        val phase = when {
-            state.loading -> ResultsPhase.Loading
-            state.error != null -> ResultsPhase.Error
-            state.results.isEmpty() -> ResultsPhase.Empty
-            else -> ResultsPhase.List
+        val shown = when {
+            state.loading -> ResultsShown.Loading
+            state.error != null -> ResultsShown.Failed(state.error)
+            state.results.isEmpty() -> ResultsShown.Empty(state.text.trim(), state.filters.activeCount > 0)
+            else -> ResultsShown.Found(state.results)
         }
-        StateCrossfade(phase, Modifier.fillMaxSize(), label = "searchResults") {
+        StateCrossfade(shown, Modifier.fillMaxSize(), label = "searchResults", contentKey = { it.phase }) {
             when (it) {
-                ResultsPhase.Loading -> ResultsSkeleton()
-                ResultsPhase.Error -> state.error?.let { error -> SearchErrorState(error, actions.onRetry) }
-                ResultsPhase.Empty -> EmptyResults(
-                    text = state.text.trim(),
-                    hasFilters = state.filters.activeCount > 0,
-                    onRemoveFilters = actions.onRemoveFilters,
-                )
-                ResultsPhase.List -> ResultsList(state.results, selectedId, onOpenListing, bottomPadding)
+                ResultsShown.Loading -> ResultsSkeleton()
+                is ResultsShown.Failed -> SearchErrorState(it.error, actions.onRetry)
+                is ResultsShown.Empty -> EmptyResults(it.text, it.hasFilters, actions.onRemoveFilters)
+                is ResultsShown.Found -> ResultsList(it.results, selectedId, onOpenListing, bottomPadding)
             }
         }
     }
@@ -215,3 +211,16 @@ private fun ResultsContent(
 
 /** What the results area shows; the cross-fade runs when this changes, not when the results do. */
 private enum class ResultsPhase { Loading, Error, Empty, List }
+
+/** A phase with the payload it was rendered from, so a fading phase keeps what it showed rather than the newest. */
+private sealed interface ResultsShown {
+    val phase: ResultsPhase
+
+    data object Loading : ResultsShown { override val phase = ResultsPhase.Loading }
+
+    data class Failed(val error: SearchError) : ResultsShown { override val phase = ResultsPhase.Error }
+
+    data class Empty(val text: String, val hasFilters: Boolean) : ResultsShown { override val phase = ResultsPhase.Empty }
+
+    data class Found(val results: List<Listing>) : ResultsShown { override val phase = ResultsPhase.List }
+}

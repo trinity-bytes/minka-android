@@ -47,13 +47,16 @@ class FakeItemsRepository : ItemsRepository {
     val drafts = mutableListOf<SavedDraft>()
     var profile: ItemsOutcome<OwnerProfile> = Outcome.Failure(ItemsError.NotFound)
     var failure: ItemsError? = null
+    val listingFailures = mutableMapOf<ListingStatus, ItemsError>()
     var fromCache = false
     val calls = mutableListOf<String>()
 
     private fun <T> result(value: T): ItemsOutcome<T> = failure?.let { Outcome.Failure(it) } ?: Outcome.Success(value)
 
-    override suspend fun myListings(status: ListingStatus): ItemsOutcome<Loaded<List<Listing>>> =
-        result(Loaded(listings.filter { it.status == status }, fromCache))
+    override suspend fun myListings(status: ListingStatus): ItemsOutcome<Loaded<List<Listing>>> {
+        listingFailures[status]?.let { return Outcome.Failure(it) }
+        return result(Loaded(listings.filter { it.status == status }, fromCache))
+    }
 
     override suspend fun myDrafts(): ItemsOutcome<List<SavedDraft>> = result(drafts.toList())
 

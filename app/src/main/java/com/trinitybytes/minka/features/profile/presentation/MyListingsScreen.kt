@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trinitybytes.minka.R
+import com.trinitybytes.minka.core.presentation.LoadFailure
 import com.trinitybytes.minka.core.designsystem.component.MinkaAdaptiveBox
 import com.trinitybytes.minka.core.designsystem.component.MinkaButton
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonStyle
@@ -173,7 +174,6 @@ internal fun MyListingsContent(
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     MinkaLoadingIndicator()
                 }
-                state.error -> LoadFailure(state.offline, actions.onRefresh)
                 expanded -> Row(Modifier.fillMaxSize()) {
                     ListPane(state, actions, expanded = true, Modifier.width(ListPaneWidth).fillMaxHeight())
                     ListingManagePane(
@@ -224,6 +224,10 @@ private fun ListPane(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
         FilterRow(state.filter, actions.onSelectFilter)
         val selectedId = selectedListing(state)?.id
+        if (state.error) {
+            FailedTab(state.failure == LoadFailure.Offline, actions.onRefresh)
+            return@Column
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -319,7 +323,7 @@ private fun EmptyList(filter: MyListingsFilter, onPublish: () -> Unit) {
 }
 
 @Composable
-private fun LoadFailure(offline: Boolean, onRetry: () -> Unit) {
+private fun FailedTab(offline: Boolean, onRetry: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(MinkaSpacing.s16), contentAlignment = Alignment.Center) {
         MinkaErrorState(
             icon = if (offline) Icons.Rounded.WifiOff else Icons.Rounded.ErrorOutline,

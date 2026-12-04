@@ -13,8 +13,6 @@ import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.domain.Reputation
 import com.trinitybytes.minka.features.items.domain.SearchSort
 import com.trinitybytes.minka.features.items.domain.validateReview
-import com.trinitybytes.minka.features.onboarding.infrastructure.MockDistricts
-import com.trinitybytes.minka.features.onboarding.infrastructure.ProfileDto
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import java.time.Clock
@@ -22,8 +20,12 @@ import java.util.UUID
 import kotlinx.serialization.Serializable
 
 /** What the items server needs to know about the viewer to personalize feed and distances. */
+data class ViewerProfile(val districtName: String? = null, val interestIds: List<String> = emptyList())
+
 fun interface ViewerProfiles {
-    suspend fun of(userId: String): ProfileDto
+    suspend fun of(userId: String): ViewerProfile
+
+    fun distanceKm(fromDistrict: String?, toDistrict: String?): Double? = null
 }
 
 /** Reputation of every person with reviews or completed exchanges, by user id (exchanges own the reviews). */
@@ -134,15 +136,18 @@ class MockItemsServer(
             if (user == null) reply(HttpStatusCode.Unauthorized, ItemsErrorCodes.UNAUTHORIZED) else handler(call, user)
         }
 
-    private suspend fun viewerDistrict(user: String): String? = profiles.of(user).district?.name
+    private fun StoredListing.toDtoFor(viewerDistrict: String?, ratings: Map<String, ReputationDto>): ListingDto? =
+        toDto(profiles.distanceKm(viewerDistrict, draft.district), ratings)
+
+    private suspend fun viewerDistrict(user: String): String? = profiles.of(user).districtName
 
     private suspend fun feed(user: String): MockReply {
         val profile = profiles.of(user)
-        val district = profile.district?.name
+        val district = profile.districtName
         val interests = profile.interestIds.mapNotNull(INTEREST_CATEGORIES::get).toSet()
         val ratings = reputations.all()
         return document.read { db ->
-            val visible = db.visibleTo(user).mapNotNull { it.toDto(district, ratings) }
+            val visible = db.visibleTo(user).mapNotNull { it.toDtoFor(district, ratings) }
             val nearby = visible.sortedBy { it.distanceKm ?: Double.POSITIVE_INFINITY }
             val byInterest = visible.filter { it.category in interests }
                 .sortedByDescending { it.createdAt }
@@ -164,7 +169,7 @@ class MockItemsServer(
                 (text.isEmpty() || item.draft.matches(text)) &&
                     (request.category == null || item.draft.category == request.category) &&
                     (condition == null || item.draft.condition?.let { Condition.valueOf(it) <= condition } == true)
-            }.mapNotNull { it.toDto(district, ratings) }.filter { item ->
+            }.mapNotNull { it.toDtoFor(district, ratings) }.filter { item ->
                 (request.distanceKm == null || (item.distanceKm != null && item.distanceKm <= request.distanceKm)) &&
                     item.owner.reputation.meets(request.minRating)
             }
@@ -199,7 +204,7 @@ class MockItemsServer(
         return document.read { db ->
             val item = db.listings.find { it.id == id && it.status != StoredStatus.DRAFT }
                 ?.takeIf { it.ownerId == user || id !in db.hidden[user].orEmpty() }
-            item?.toDto(district, ratings)?.let { MockReply.json(HttpStatusCode.OK, it) } ?: notFound()
+            item?.toDtoFor(district, ratings)?.let { MockReply.json(HttpStatusCode.OK, it) } ?: notFound()
         }
     }
 
@@ -210,7 +215,7 @@ class MockItemsServer(
             val published = db.listings.filter { it.ownerId == ownerId && it.status != StoredStatus.DRAFT }
             val owner = published.firstOrNull()?.owner(ratings) ?: return@read notFound()
             val active = published.filter { it.status == StoredStatus.ACTIVE && it.id !in db.hidden[user].orEmpty() }
-            MockReply.json(HttpStatusCode.OK, OwnerProfileDto(owner, active.mapNotNull { it.toDto(district, ratings) }))
+            MockReply.json(HttpStatusCode.OK, OwnerProfileDto(owner, active.mapNotNull { it.toDtoFor(district, ratings) }))
         }
     }
 
@@ -222,7 +227,7 @@ class MockItemsServer(
         return document.read { db ->
             val own = db.listings.filter { it.ownerId == user && it.status == status }
                 .sortedByDescending { it.updatedAt }
-            MockReply.json(HttpStatusCode.OK, own.mapNotNull { it.toDto(district, ratings) })
+            MockReply.json(HttpStatusCode.OK, own.mapNotNull { it.toDtoFor(district, ratings) })
         }
     }
 
@@ -269,7 +274,7 @@ class MockItemsServer(
         }
         val published = old.copy(status = StoredStatus.ACTIVE, updatedAt = clock.millis())
         db.listings[db.listings.indexOfFirst { it.id == id }] = published
-        val dto = published.toDto(published.draft.district, ratings) ?: return notFound()
+        val dto = published.toDtoFor(published.draft.district, ratings) ?: return notFound()
         return MockReply.json(HttpStatusCode.OK, dto)
     }
 
@@ -289,7 +294,7 @@ class MockItemsServer(
             }
             val changed = db.listings[index].copy(status = status, updatedAt = clock.millis())
             db.listings[index] = changed
-            changed.toDto(district, ratings)?.let { MockReply.json(HttpStatusCode.OK, it) } ?: notFound()
+            changed.toDtoFor(district, ratings)?.let { MockReply.json(HttpStatusCode.OK, it) } ?: notFound()
         }
     }
 
@@ -374,7 +379,7 @@ internal data class StoredListing(
     fun toDraftDto() = SavedDraftDto(id, draft, updatedAt)
 
     /** Null when the record is not a complete listing, which only a draft can be. */
-    fun toDto(viewerDistrict: String?, ratings: Map<String, ReputationDto> = emptyMap()): ListingDto? {
+    fun toDto(distanceKm: Double?, ratings: Map<String, ReputationDto>): ListingDto? {
         val category = draft.category ?: return null
         val condition = draft.condition ?: return null
         if (draft.photos.isEmpty() || status == StoredStatus.DRAFT) return null
@@ -395,7 +400,7 @@ internal data class StoredListing(
             meetingPoint = draft.meetingPoint,
             hideExactLocation = draft.hideExactLocation,
             homeDelivery = draft.homeDelivery,
-            distanceKm = MockDistricts.distanceKm(viewerDistrict, draft.district),
+            distanceKm = distanceKm,
         )
     }
 }
