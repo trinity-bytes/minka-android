@@ -1,7 +1,5 @@
 package com.trinitybytes.minka.features.exchanges.presentation.closing
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,8 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,9 +34,8 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaButtonSize
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonStyle
 import com.trinitybytes.minka.core.designsystem.component.MinkaExpressiveShapes
 import com.trinitybytes.minka.core.designsystem.component.MinkaSticker
-import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
 import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
-import com.trinitybytes.minka.core.designsystem.motion.minkaSpatialSpec
+import com.trinitybytes.minka.core.designsystem.motion.rememberOneShotSettle
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
@@ -51,7 +46,6 @@ import com.trinitybytes.minka.features.exchanges.presentation.components.sideTit
 import com.trinitybytes.minka.features.exchanges.presentation.components.viewerGets
 import com.trinitybytes.minka.features.exchanges.presentation.components.viewerGives
 import com.trinitybytes.minka.features.items.presentation.component.ListingPhoto
-import kotlinx.coroutines.delay
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -141,13 +135,15 @@ internal fun Completed(exchange: Exchange, name: String, actions: ClosingActions
                     .clip(MinkaExpressiveShapes.Cookie12),
             )
             // The delight budget of the flow: the check pops once, then the sticker settles into its tilt.
-            val settle = rememberSuccessSettle()
+            // Let the page fade in before the first pop; stagger the sticker after the check.
+            val check = rememberOneShotSettle(delayMillis = PopDelayMs)
+            val sticker = rememberOneShotSettle(delayMillis = PopDelayMs + MinkaMotion.StaggerMs * 2)
             Box(
                 Modifier
                     .padding(MinkaSpacing.s16)
                     .size(56.dp)
                     .graphicsLayer {
-                        val p = settle.check.value
+                        val p = check.value
                         alpha = p.coerceIn(0f, 1f)
                         scaleX = CheckStartScale + (1f - CheckStartScale) * p
                         scaleY = scaleX
@@ -165,7 +161,7 @@ internal fun Completed(exchange: Exchange, name: String, actions: ClosingActions
                         .align(Alignment.BottomStart)
                         .padding(MinkaSpacing.s16)
                         .graphicsLayer {
-                            val p = settle.sticker.value
+                            val p = sticker.value
                             alpha = p.coerceIn(0f, 1f)
                             rotationZ = StickerTilt * p
                         },
@@ -186,32 +182,6 @@ internal const val SuccessCheckTag = "closing-success-check"
 
 private const val CheckStartScale = 0.8f
 private const val StickerTilt = -4f
-
-/** Progress of the two success moments: 0 -> 1 once on arrival; already 1 when motion is reduced. */
-private class SuccessSettle(val check: Animatable<Float, AnimationVector1D>, val sticker: Animatable<Float, AnimationVector1D>)
-
-@Composable
-private fun rememberSuccessSettle(): SuccessSettle {
-    val reduced = LocalReducedMotion.current
-    val settle = remember {
-        SuccessSettle(Animatable(if (reduced) 1f else 0f), Animatable(if (reduced) 1f else 0f))
-    }
-    val spec = minkaSpatialSpec<Float>(fast = true)
-    LaunchedEffect(Unit) {
-        // The page fades in first (fade-through); the pop starts as it becomes visible.
-        if (settle.check.value < 1f) {
-            delay(PopDelayMs)
-            settle.check.animateTo(1f, spec)
-        }
-    }
-    LaunchedEffect(Unit) {
-        if (settle.sticker.value < 1f) {
-            delay(PopDelayMs + MinkaMotion.StaggerMs * 2)
-            settle.sticker.animateTo(1f, spec)
-        }
-    }
-    return settle
-}
 
 private const val PopDelayMs = 120L
 

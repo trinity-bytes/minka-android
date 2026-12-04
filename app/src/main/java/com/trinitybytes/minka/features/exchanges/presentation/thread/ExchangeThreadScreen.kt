@@ -571,13 +571,16 @@ private fun ChatList(state: ThreadUiState, exchange: Exchange, actions: ThreadAc
             items(items, key = { it.key }, contentType = { if (it.isBubble) "bubble" else it::class.simpleName }) { item ->
                 val progress = if (item.key == newestBubbleKey) enter?.asState() else null
                 // A bubble's own layer handles the fade and rise together; lazy placement moves the other rows.
-                val motion = Modifier.animateItem(
-                    fadeInSpec = if (item is ChatItem.Day) dayFade else null,
-                    placementSpec = placement,
-                    fadeOutSpec = null,
-                )
+                val motion = when (item) {
+                    is ChatItem.Day, is ChatItem.Text, is ChatItem.Outgoing -> Modifier.animateItem(
+                        fadeInSpec = if (item is ChatItem.Day) dayFade else null,
+                        placementSpec = placement,
+                        fadeOutSpec = null,
+                    )
+                    else -> Modifier
+                }
                 when (item) {
-                    is ChatItem.Day -> CenterPill(dayText(item.day, today))
+                    is ChatItem.Day -> CenterPill(dayText(item.day, today), motion)
                     is ChatItem.Text -> TextBubble(item.message, item.mine, name, zone, motion, progress)
                     is ChatItem.System -> SystemNotice(item.message, exchange)
                     ChatItem.Read -> ReadMarker()

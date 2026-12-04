@@ -16,6 +16,7 @@ import com.trinitybytes.minka.features.exchanges.application.ProposeMeeting
 import com.trinitybytes.minka.features.exchanges.application.SendExchangeMessage
 import com.trinitybytes.minka.features.exchanges.application.UnblockPerson
 import com.trinitybytes.minka.features.exchanges.application.UndoWindow
+import com.trinitybytes.minka.features.exchanges.application.sendUndoAction
 import com.trinitybytes.minka.features.exchanges.application.WithdrawMeeting
 import com.trinitybytes.minka.features.exchanges.application.WithdrawProposal
 import com.trinitybytes.minka.features.exchanges.domain.ContactData
@@ -203,7 +204,7 @@ class ExchangeThreadViewModel @AssistedInject constructor(
 
     /** Failures need no event once the screen is gone: the next poll shows what the server has. */
     private suspend fun sendWithdrawal() {
-        when (val result = withdrawProposal(id)) {
+        when (val result = sendUndoAction { withdrawProposal(id) }) {
             is Outcome.Success -> local.update {
                 it.copy(withdrawing = false, changed = result.value)
             }

@@ -177,8 +177,12 @@ private const val RevealStartScale = 0.96f
 private fun rememberRevealProgress(ready: Boolean): Animatable<Float, AnimationVector1D> {
     val reduced = LocalReducedMotion.current
     val progress = remember { Animatable(if (ready || reduced) 1f else 0f) }
-    LaunchedEffect(ready) {
-        if (ready && progress.value < 1f) progress.animateTo(1f, tween(MinkaMotion.EnterMs, easing = MinkaMotion.EaseOut))
+    LaunchedEffect(ready, reduced) {
+        if (reduced) {
+            progress.snapTo(1f)
+        } else if (ready && progress.value < 1f) {
+            progress.animateTo(1f, tween(MinkaMotion.EnterMs, easing = MinkaMotion.EaseOut))
+        }
     }
     return progress
 }

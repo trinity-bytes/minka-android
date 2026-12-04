@@ -6,7 +6,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -32,6 +35,8 @@ import com.trinitybytes.minka.features.exchanges.domain.Meeting
 import com.trinitybytes.minka.features.exchanges.domain.MeetingState
 import com.trinitybytes.minka.features.exchanges.domain.Message
 import com.trinitybytes.minka.features.exchanges.domain.SafePoint
+import com.trinitybytes.minka.features.exchanges.presentation.closing.Completed
+import com.trinitybytes.minka.features.exchanges.presentation.closing.ShowCode
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingActions
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingContent
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingMode
@@ -47,6 +52,8 @@ import com.trinitybytes.minka.features.exchanges.presentation.thread.BubbleEnter
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ExchangeThreadContent
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ThreadActions
 import com.trinitybytes.minka.features.exchanges.presentation.thread.chatTimeline
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,6 +78,9 @@ class ExchangesMotionTest {
             MinkaTheme { CompositionLocalProvider(LocalReducedMotion provides reduced) { content() } }
         }
     }
+
+    private fun pixels(node: SemanticsNodeInteraction): Int =
+        node.captureToImage().toPixelMap().buffer.contentHashCode()
 
     private fun thread(messages: List<Message>) =
         threadState(exchange("ex", ExchangeStatus.COORDINATING), messages)
@@ -231,7 +241,88 @@ class ExchangesMotionTest {
         compose.onNodeWithText("MNK-TR-7KPW").assertIsDisplayed()
     }
 
+    @Test fun enablingReductionSettlesTheDelayedSuccessPopWithoutReplaying() {
+        var reduced by mutableStateOf(false)
+        setContent(reduced = false) {
+            CompositionLocalProvider(LocalReducedMotion provides reduced) {
+                Completed(fixed.copy(status = ExchangeStatus.COMPLETED), "Lucía", ClosingActions(), SampleZone)
+            }
+        }
+        val check = compose.onNodeWithTag(SuccessCheckTag)
+        compose.mainClock.advanceTimeBy(48)
+        val waiting = pixels(check)
+        reduced = true
+        compose.mainClock.advanceTimeBy(48)
+        val reducedFrame = pixels(check)
+        reduced = false
+        compose.mainClock.advanceTimeBy(80)
+        val restored = pixels(check)
+        compose.mainClock.advanceTimeBy(800)
+        val end = pixels(check)
+        assertNotEquals("the success pop should have been waiting before reduction", waiting, end)
+        assertEquals("reducing motion must finish the pop immediately", end, reducedFrame)
+        assertEquals("restoring motion must not restart the pop", end, restored)
+    }
+
+    @Test fun enablingReductionFinishesAnActiveCodeRevealWithoutReplaying() {
+        var reduced by mutableStateOf(false)
+        var state by mutableStateOf(closing(ClosingMode.SHOW))
+        setContent(reduced = false) {
+            CompositionLocalProvider(LocalReducedMotion provides reduced) {
+                ShowCode(state, "Lucía", ClosingActions())
+            }
+        }
+        compose.mainClock.advanceTimeBy(500)
+        state = closing(ClosingMode.SHOW, code = ClosingCode("ex", "MNK-TR-7KPW", "token"))
+        val qr = compose.onNodeWithContentDescription("Código QR para cerrar el intercambio")
+        compose.mainClock.advanceTimeBy(48)
+        val entering = pixels(qr)
+        reduced = true
+        compose.mainClock.advanceTimeBy(32)
+        val reducedFrame = pixels(qr)
+        reduced = false
+        compose.mainClock.advanceTimeBy(32)
+        val restored = pixels(qr)
+        compose.mainClock.advanceTimeBy(500)
+        val end = pixels(qr)
+        assertNotEquals("the code must be entering before reduction", entering, end)
+        assertEquals("reducing motion must finish the reveal immediately", end, reducedFrame)
+        assertEquals("restoring motion must not restart the reveal", end, restored)
+    }
+
     // Rating
+
+    @Test fun enablingReductionStopsTheStarPopWithoutReplaying() {
+        var reduced by mutableStateOf(false)
+        var stars by mutableStateOf(4)
+        setContent(reduced = false) {
+            CompositionLocalProvider(LocalReducedMotion provides reduced) {
+                RateContent(
+                    RateUiState(loading = false, exchange = exchange("ex", ExchangeStatus.COMPLETED), stars = stars),
+                    RateActions(onStars = { stars = it }),
+                    zone = SampleZone,
+                )
+            }
+        }
+        compose.mainClock.advanceTimeBy(500)
+        // Star 4 stays filled when the rating goes to 5, so only its pop (after a 90 ms stagger) moves its pixels.
+        val neighbor = compose.onNodeWithContentDescription("4 estrellas")
+        val settled = pixels(neighbor)
+        compose.onNodeWithContentDescription("5 estrellas").performClick()
+        compose.mainClock.advanceTimeBy(144)
+        val popping = pixels(neighbor)
+        reduced = true
+        compose.mainClock.advanceTimeBy(16)
+        val reducedFrame = pixels(neighbor)
+        reduced = false
+        compose.mainClock.advanceTimeBy(32)
+        val restored = pixels(neighbor)
+        compose.mainClock.advanceTimeBy(600)
+        val end = pixels(neighbor)
+        assertNotEquals("the neighbor star should be popping before reduction", settled, popping)
+        assertEquals("reducing motion must settle the star immediately", end, reducedFrame)
+        assertEquals("restoring motion must not replay the selection", end, restored)
+    }
 
     @Test fun selectingAStarSelectsItAfterThePop() {
         var stars by mutableStateOf(0)

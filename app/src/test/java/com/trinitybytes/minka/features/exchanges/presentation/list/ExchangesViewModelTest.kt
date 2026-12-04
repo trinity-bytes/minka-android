@@ -13,9 +13,14 @@ import com.trinitybytes.minka.features.exchanges.presentation.exchange
 import com.trinitybytes.minka.navigation.ExchangesRequest
 import com.trinitybytes.minka.navigation.ExchangesRequestEvent
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -41,11 +46,40 @@ class ExchangesViewModelTest {
     private val handle = SavedStateHandle()
     private val appScope = CoroutineScope(dispatcher)
 
+    @Test fun `a throwing undo send restores the proposal without failing sibling work`() = runTest(dispatcher) {
+        val unhandled = mutableListOf<Throwable>()
+        val scope = CoroutineScope(dispatcher + SupervisorJob() + CoroutineExceptionHandler { _, error ->
+            unhandled += error
+        })
+        try {
+            val send = CompletableDeferred<Unit>()
+            seed()
+            repository.rejectGate = send
+            val model = started(scope)
+            val events = mutableListOf<ExchangesEvent>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.events.toList(events) }
+            model.onRequest(ExchangesRequestEvent(1, ExchangesRequest.Reject("answer", "Lucía M.")))
+            runCurrent()
+            assertTrue(model.state.value.sections.flatMap { it.exchanges }.none { it.id == "answer" })
+            advanceTimeBy(REJECT_UNDO_WINDOW.inWholeMilliseconds + 1)
+            val sibling = scope.async { delay(1); true }
+            send.completeExceptionally(IllegalStateException("session read failed"))
+            runCurrent()
+            assertNull(model.state.value.pendingReject)
+            assertTrue(model.state.value.sections.flatMap { it.exchanges }.any { it.id == "answer" })
+            assertEquals(listOf(ExchangesEvent.RejectFailed), events)
+            assertTrue(sibling.await())
+            assertTrue(unhandled.isEmpty())
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
 
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.started(): ExchangesViewModel {
+    private fun TestScope.started(appScope: CoroutineScope = this@ExchangesViewModelTest.appScope): ExchangesViewModel {
         val model = ExchangesViewModel(ObserveExchanges(repository), RejectProposal(repository), handle, appScope)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
         runCurrent()
