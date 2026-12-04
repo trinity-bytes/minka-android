@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +31,8 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SyncProblem
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -59,10 +63,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trinitybytes.minka.R
+import com.trinitybytes.minka.core.designsystem.component.FormMaxWidth
 import com.trinitybytes.minka.core.designsystem.component.MinkaBottomSheet
 import com.trinitybytes.minka.core.designsystem.component.MinkaButton
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonSize
@@ -77,22 +83,26 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaSticker
 import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBar
 import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
 import com.trinitybytes.minka.core.designsystem.component.formColumnWidth
+import com.trinitybytes.minka.core.designsystem.component.isExpandedWindow
+import com.trinitybytes.minka.core.designsystem.theme.MinkaElevation
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
+import com.trinitybytes.minka.core.designsystem.theme.minkaShadow
 import com.trinitybytes.minka.features.exchanges.domain.ClosingCodes
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeListing
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
+import com.trinitybytes.minka.features.exchanges.domain.Meeting
+import com.trinitybytes.minka.features.exchanges.presentation.components.FormPanel
+import com.trinitybytes.minka.features.exchanges.presentation.components.PeruLocale
 import com.trinitybytes.minka.features.exchanges.presentation.components.firstName
 import com.trinitybytes.minka.features.exchanges.presentation.components.sideTitle
 import com.trinitybytes.minka.features.exchanges.presentation.components.viewerGets
 import com.trinitybytes.minka.features.exchanges.presentation.components.viewerGives
-import com.trinitybytes.minka.features.exchanges.presentation.components.PeruLocale
-import com.trinitybytes.minka.features.exchanges.domain.Meeting
-import java.time.format.DateTimeFormatter
 import com.trinitybytes.minka.features.items.presentation.component.ListingPhoto
-import java.time.ZoneId
 import kotlinx.coroutines.launch
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /** What the closing screens ask for; the stateless content receives it instead of a ViewModel. */
 data class ClosingActions(
@@ -147,6 +157,7 @@ fun ClosingScreen(
     ClosingContent(
         state = state,
         snackbar = snackbar,
+        expanded = isExpandedWindow(),
         actions = ClosingActions(
             onBack = onBack,
             onRetryLoad = viewModel::reload,
@@ -170,16 +181,20 @@ fun ClosingContent(
     actions: ClosingActions,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     zone: ZoneId = ZoneId.systemDefault(),
+    expanded: Boolean = false,
 ) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val exchange = state.exchange
         val stage = state.stage
-        when {
-            stage == ClosingStage.LOADING -> MinkaLoadingIndicator(Modifier.align(Alignment.Center))
-            exchange == null && state.error == ExchangesError.Offline ->
-                MinkaOfflineScreen(onBack = actions.onBack, onRetry = actions.onRetryLoad)
-            exchange == null || stage == ClosingStage.UNAVAILABLE -> Unavailable(actions.onBack)
-            else -> Stage(state, stage, exchange, actions, zone)
+        FormPanel(expanded) {
+            when {
+                stage == ClosingStage.LOADING ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { MinkaLoadingIndicator() }
+                exchange == null && state.error == ExchangesError.Offline ->
+                    MinkaOfflineScreen(onBack = actions.onBack, onRetry = actions.onRetryLoad)
+                exchange == null || stage == ClosingStage.UNAVAILABLE -> Unavailable(actions.onBack)
+                else -> Stage(state, stage, exchange, actions, zone, expanded)
+            }
         }
         MinkaSnackbarHost(
             snackbar,
@@ -189,7 +204,14 @@ fun ClosingContent(
 }
 
 @Composable
-private fun Stage(state: ClosingUiState, stage: ClosingStage, exchange: Exchange, actions: ClosingActions, zone: ZoneId) {
+private fun Stage(
+    state: ClosingUiState,
+    stage: ClosingStage,
+    exchange: Exchange,
+    actions: ClosingActions,
+    zone: ZoneId,
+    expanded: Boolean,
+) {
     val name = firstName(exchange.counterpart.name)
     when (stage) {
         ClosingStage.COMPLETED -> Completed(exchange, name, actions, zone)
@@ -236,9 +258,9 @@ private fun Stage(state: ClosingUiState, stage: ClosingStage, exchange: Exchange
                 ClosingMode.SHOW, ClosingMode.STATUS -> ShowCode(state, name, actions)
             }
             when {
-                stage == ClosingStage.CONFIRM -> ConfirmSheet(state, exchange, name, actions)
-                stage == ClosingStage.WAITING -> WaitingSheet(exchange, name, actions)
-                stage == ClosingStage.SCAN && state.scanError -> OtherCodeSheet(name, actions)
+                stage == ClosingStage.CONFIRM -> ConfirmSheet(state, exchange, name, actions, expanded)
+                stage == ClosingStage.WAITING -> WaitingSheet(exchange, name, actions, expanded)
+                stage == ClosingStage.SCAN && state.scanError -> OtherCodeSheet(name, actions, expanded)
             }
         }
     }
@@ -453,32 +475,125 @@ private fun TypeBase(state: ClosingUiState, name: String, actions: ClosingAction
     }
 }
 
-/** 6.13: the trade summary and the double confirmation; "Todavía no" goes back to the thread (finding 24). */
+/** One action of a closing prompt; the first is filled, the second a text button. */
+internal class PromptAction(val text: String, val onClick: () -> Unit, val loading: Boolean = false)
+
+/**
+ * The closing prompts (6.13, 6.42, 6.44): a bottom sheet on compact windows with the actions stacked, a centered
+ * dialog on expanded ones (Figma `528:10585`) with them side by side, the text button first as M3 dialogs ask.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConfirmSheet(state: ClosingUiState, exchange: Exchange, name: String, actions: ClosingActions) {
-    MinkaBottomSheet(title = stringResource(R.string.closing_confirm_title), onDismiss = actions.onNotYet) {
-        TradeSummary(exchange, past = false)
-        if (state.counterpartConfirmed) Check(stringResource(R.string.closing_counterpart_confirmed, name))
-        MinkaButton(
-            stringResource(R.string.closing_confirm),
-            onClick = actions.onConfirm,
-            modifier = Modifier.fillMaxWidth(),
-            size = MinkaButtonSize.Large,
-            loading = state.confirming,
-        )
-        MinkaButton(
-            stringResource(R.string.closing_not_yet),
-            onClick = actions.onNotYet,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            style = MinkaButtonStyle.Text,
-        )
+private fun ClosingPrompt(
+    title: String,
+    onDismiss: () -> Unit,
+    dialog: Boolean,
+    primary: PromptAction?,
+    secondary: PromptAction,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (!dialog) {
+        MinkaBottomSheet(title = title, onDismiss = onDismiss) {
+            content()
+            if (primary != null) {
+                MinkaButton(
+                    primary.text,
+                    onClick = primary.onClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    size = MinkaButtonSize.Large,
+                    loading = primary.loading,
+                )
+            }
+            MinkaButton(
+                secondary.text,
+                onClick = secondary.onClick,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                style = MinkaButtonStyle.Text,
+            )
+        }
+        return
+    }
+    BasicAlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        ExpandedClosingPromptBody(title, primary, secondary, content)
     }
 }
 
-/** 6.44: the viewer confirmed; the sheet moves to 6.45 by itself when the other person confirms. */
 @Composable
-private fun WaitingSheet(exchange: Exchange, name: String, actions: ClosingActions) {
-    MinkaBottomSheet(title = stringResource(R.string.closing_waiting_title, name), onDismiss = actions.onBack) {
+internal fun ExpandedClosingPromptBody(
+    title: String,
+    primary: PromptAction?,
+    secondary: PromptAction,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = MaterialTheme.shapes.extraLarge
+    Surface(
+        modifier = Modifier
+            .padding(horizontal = MinkaSpacing.s16)
+            .widthIn(max = FormMaxWidth)
+            .fillMaxWidth()
+            .minkaShadow(MinkaElevation.modal, shape),
+        shape = shape,
+        color = MinkaTheme.colors.overlay,
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(MinkaSpacing.s24),
+            verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16),
+        ) {
+            Text(
+                title,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            content()
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                MinkaButton(secondary.text, onClick = secondary.onClick, style = MinkaButtonStyle.Text)
+                if (primary != null) {
+                    MinkaButton(
+                        primary.text,
+                        onClick = primary.onClick,
+                        size = MinkaButtonSize.Large,
+                        loading = primary.loading,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 6.13: the trade summary and the double confirmation; "Todavía no" goes back to the thread (finding 24). */
+@Composable
+private fun ConfirmSheet(state: ClosingUiState, exchange: Exchange, name: String, actions: ClosingActions, dialog: Boolean) {
+    ClosingPrompt(
+        title = stringResource(R.string.closing_confirm_title),
+        onDismiss = actions.onNotYet,
+        dialog = dialog,
+        primary = PromptAction(stringResource(R.string.closing_confirm), actions.onConfirm, loading = state.confirming),
+        secondary = PromptAction(stringResource(R.string.closing_not_yet), actions.onNotYet),
+    ) {
+        TradeSummary(exchange, past = false)
+        if (state.counterpartConfirmed) Check(stringResource(R.string.closing_counterpart_confirmed, name))
+    }
+}
+
+/** 6.44: the viewer confirmed; the prompt moves to 6.45 by itself when the other person confirms. */
+@Composable
+private fun WaitingSheet(exchange: Exchange, name: String, actions: ClosingActions, dialog: Boolean) {
+    ClosingPrompt(
+        title = stringResource(R.string.closing_waiting_title, name),
+        onDismiss = actions.onBack,
+        dialog = dialog,
+        primary = null,
+        secondary = PromptAction(stringResource(R.string.closing_back_to_thread), actions.onBack),
+    ) {
         TradeSummary(exchange, past = false)
         Check(stringResource(R.string.closing_you_confirmed))
         Row(
@@ -493,32 +608,20 @@ private fun WaitingSheet(exchange: Exchange, name: String, actions: ClosingActio
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        MinkaButton(
-            stringResource(R.string.closing_back_to_thread),
-            onClick = actions.onBack,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            style = MinkaButtonStyle.Text,
-        )
     }
 }
 
 /** 6.42: the scanner read a code of another exchange. */
 @Composable
-private fun OtherCodeSheet(name: String, actions: ClosingActions) {
-    MinkaBottomSheet(title = stringResource(R.string.closing_scan_other_title), onDismiss = actions.onTypeInstead) {
+private fun OtherCodeSheet(name: String, actions: ClosingActions, dialog: Boolean) {
+    ClosingPrompt(
+        title = stringResource(R.string.closing_scan_other_title),
+        onDismiss = actions.onTypeInstead,
+        dialog = dialog,
+        primary = PromptAction(stringResource(R.string.closing_scan_again), actions.onScanInstead),
+        secondary = PromptAction(stringResource(R.string.close_type), actions.onTypeInstead),
+    ) {
         Body(stringResource(R.string.closing_scan_other_body, name))
-        MinkaButton(
-            stringResource(R.string.closing_scan_again),
-            onClick = actions.onScanInstead,
-            modifier = Modifier.fillMaxWidth(),
-            size = MinkaButtonSize.Large,
-        )
-        MinkaButton(
-            stringResource(R.string.close_type),
-            onClick = actions.onTypeInstead,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            style = MinkaButtonStyle.Text,
-        )
     }
 }
 

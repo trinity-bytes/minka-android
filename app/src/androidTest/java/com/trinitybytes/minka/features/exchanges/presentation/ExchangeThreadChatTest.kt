@@ -1,6 +1,10 @@
 package com.trinitybytes.minka.features.exchanges.presentation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,7 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.domain.DeliveryState
@@ -30,12 +34,12 @@ import com.trinitybytes.minka.features.exchanges.domain.SystemEvent
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ExchangeThreadContent
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ThreadActions
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ThreadUiState
-import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 
 /** The thread's chat, coordination and endings (6.08–6.10, 6.16, 6.29–6.40, 7.01–7.08). */
 @RunWith(AndroidJUnit4::class)
@@ -264,5 +268,48 @@ class ExchangeThreadChatTest {
         compose.onNodeWithText("Retirada").assertIsDisplayed()
         compose.onNodeWithText("Retiraste tu propuesta").assertIsDisplayed()
         compose.onNodeWithText("Deshacer").assertIsDisplayed()
+    }
+
+    @Test fun aShortWindowFoldsTheMeetingAndTheStepperIntoCompactRows() {
+        var accepted = false
+        val theirs = Meeting("meet", kennedy, Instant.parse("2026-12-05T15:00:00Z"), ExchangeRole.PROPOSER, MeetingState.PROPOSED)
+        compose.setContent {
+            MinkaTheme {
+                // The keyboard or a phone in landscape leaves the thread about this tall.
+                Box(Modifier.height(420.dp)) {
+                    ExchangeThreadContent(
+                        threadState(coordinating(theirs), chat),
+                        ThreadActions(onAcceptMeeting = { accepted = true }),
+                        SnackbarHostState(),
+                        SampleZone,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Paso 2 de 4 · Coordinación").assertIsDisplayed()
+        compose.onNodeWithText("Parque Kennedy · sáb 10:00").assertIsDisplayed()
+        compose.onAllNodesWithText("Cambiar").assertCountEquals(0)
+        compose.onNodeWithText("Aceptar").performClick()
+        assertTrue(accepted)
+    }
+
+    @Test fun aKeyboardSizedViewportKeepsTheMeetingActionAndComposerVisible() {
+        val theirs = Meeting("meet", kennedy, Instant.parse("2026-12-05T15:00:00Z"), ExchangeRole.PROPOSER, MeetingState.PROPOSED)
+        compose.setContent {
+            MinkaTheme {
+                Box(Modifier.height(150.dp)) {
+                    ExchangeThreadContent(threadState(coordinating(theirs), chat), ThreadActions(), SnackbarHostState(), SampleZone)
+                }
+            }
+        }
+        compose.onNodeWithText("Aceptar").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithContentDescription("Escribe un mensaje").assertIsDisplayed()
+    }
+
+    @Test fun aTallWindowKeepsTheFullMeetingCardAndStepper() {
+        val theirs = Meeting("meet", kennedy, Instant.parse("2026-12-05T15:00:00Z"), ExchangeRole.PROPOSER, MeetingState.PROPOSED)
+        show(threadState(coordinating(theirs), chat))
+        compose.onNodeWithText("Cambiar").assertIsDisplayed()
+        compose.onAllNodesWithText("Paso 2 de 4 · Coordinación").assertCountEquals(0)
     }
 }

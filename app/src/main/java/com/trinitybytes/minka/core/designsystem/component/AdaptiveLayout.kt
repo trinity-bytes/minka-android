@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -30,3 +31,10 @@ fun MinkaAdaptiveBox(modifier: Modifier = Modifier, content: @Composable BoxWith
 
 /** Fills the width up to [FormMaxWidth]; center it with the parent's alignment. */
 fun Modifier.formColumnWidth(): Modifier = this.widthIn(max = FormMaxWidth).fillMaxWidth()
+
+/**
+ * True when the app window (not only the space this layout gets) reaches [ExpandedWidthBreakpoint]: a screen
+ * shown full width beside the rail still switches to its expanded variant (forms in a panel, dialogs for sheets).
+ */
+@Composable
+fun isExpandedWindow(): Boolean = LocalWindowInfo.current.containerDpSize.width >= ExpandedWidthBreakpoint

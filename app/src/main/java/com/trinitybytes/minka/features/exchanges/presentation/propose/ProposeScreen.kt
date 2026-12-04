@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material3.Checkbox
@@ -57,11 +57,13 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBar
 import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBarSize
 import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
 import com.trinitybytes.minka.core.designsystem.component.formColumnWidth
+import com.trinitybytes.minka.core.designsystem.component.isExpandedWindow
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.presentation.ProposalSentRoute
 import com.trinitybytes.minka.features.exchanges.presentation.ProposeRoute
+import com.trinitybytes.minka.features.exchanges.presentation.components.FormPanel
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.presentation.component.ListingPhoto
@@ -110,6 +112,7 @@ fun ProposeScreen(
     ProposeContent(
         state = state,
         snackbar = snackbar,
+        expanded = isExpandedWindow(),
         actions = ProposeActions(
             onBack = viewModel::back,
             onToggle = viewModel::toggle,
@@ -124,18 +127,25 @@ fun ProposeScreen(
 }
 
 @Composable
-fun ProposeContent(state: ProposeUiState, snackbar: SnackbarHostState, actions: ProposeActions) {
+fun ProposeContent(
+    state: ProposeUiState,
+    snackbar: SnackbarHostState,
+    actions: ProposeActions,
+    expanded: Boolean = false,
+) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val listing = state.listing
-        when {
-            state.loading -> MinkaLoadingIndicator(Modifier.align(Alignment.Center))
-            state.failed -> if (state.offline) {
-                MinkaOfflineScreen(onBack = actions.onBack, onRetry = actions.onRetry)
-            } else {
-                MinkaLoadErrorScreen(onBack = actions.onBack, onRetry = actions.onRetry)
+        FormPanel(expanded) {
+            when {
+                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { MinkaLoadingIndicator() }
+                state.failed -> if (state.offline) {
+                    MinkaOfflineScreen(onBack = actions.onBack, onRetry = actions.onRetry)
+                } else {
+                    MinkaLoadErrorScreen(onBack = actions.onBack, onRetry = actions.onRetry)
+                }
+                state.hasNoListings -> NoListings(actions.onBack, actions.onPublish)
+                listing != null -> ProposeForm(state, listing, actions)
             }
-            state.hasNoListings -> NoListings(actions.onBack, actions.onPublish)
-            listing != null -> ProposeForm(state, listing, actions)
         }
         MinkaSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         if (state.confirmingDiscard) {

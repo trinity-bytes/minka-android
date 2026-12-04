@@ -8,7 +8,9 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,12 +23,14 @@ import com.trinitybytes.minka.features.items.domain.Condition
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.domain.OwnerSummary
-import java.time.Instant
+import com.trinitybytes.minka.navigation.ExpandedWindow
+import com.trinitybytes.minka.navigation.assertInCenteredPanel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 
 /** Proponer 6.01, 6.02, 6.20 and 6.21 from stateless content. */
 @RunWith(AndroidJUnit4::class)
@@ -102,5 +106,12 @@ class ProposeContentTest {
         compose.onNodeWithText("Publica algo que ya no uses para poder ofrecerlo.").assertIsDisplayed()
         compose.onNodeWithText("Publicar un objeto").performClick()
         assertTrue(published)
+    }
+
+    @Test fun onAnExpandedWindowTheFormSitsInACenteredPanel() {
+        compose.setContent {
+            ExpandedWindow { MinkaTheme { ProposeContent(form, SnackbarHostState(), ProposeActions(), expanded = true) } }
+        }
+        compose.onNodeWithContentDescription("Volver").assertInCenteredPanel(compose.onRoot())
     }
 }

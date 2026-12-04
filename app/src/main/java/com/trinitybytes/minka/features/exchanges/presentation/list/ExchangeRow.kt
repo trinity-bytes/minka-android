@@ -1,7 +1,6 @@
 package com.trinitybytes.minka.features.exchanges.presentation.list
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,17 +10,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.component.MinkaBadge
@@ -57,18 +60,24 @@ internal fun ExchangeRow(
     onOpen: (Exchange) -> Unit,
     onRate: (Exchange) -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
 ) {
     val receivedProposal = exchange.status == ExchangeStatus.PENDING && exchange.viewerRole == ExchangeRole.OWNER
+    val largeText = LocalDensity.current.fontScale >= 1.5f
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
-            .clickable(role = Role.Button, onClick = { onOpen(exchange) })
-            .padding(horizontal = MinkaSpacing.s16, vertical = MinkaSpacing.s8),
-        verticalAlignment = Alignment.CenterVertically,
+            // Expanded list-detail: the row whose thread is open beside the list sits on mint (Figma 6.04).
+            .padding(horizontal = MinkaSpacing.s8)
+            .clip(MaterialTheme.shapes.large)
+            .background(if (selected) MinkaTheme.colors.mint else Color.Transparent)
+            .selectable(selected = selected, role = Role.Button, onClick = { onOpen(exchange) })
+            .padding(horizontal = MinkaSpacing.s8, vertical = MinkaSpacing.s8),
+        verticalAlignment = if (largeText) Alignment.Top else Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
     ) {
-        TradePair(exchange, ring = MaterialTheme.colorScheme.background)
+        TradePair(exchange, ring = if (selected) MinkaTheme.colors.mint else MaterialTheme.colorScheme.background)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s4)) {
             Text(
                 text = if (receivedProposal) {
@@ -77,7 +86,7 @@ internal fun ExchangeRow(
                     tradeTitle(exchange)
                 },
                 style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
+                maxLines = if (largeText) Int.MAX_VALUE else 2,
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
@@ -106,21 +115,46 @@ internal fun ExchangeRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (largeText) ExchangeRowAction(exchange, time, offline, onRate, stacked = true)
         }
-        if (exchange.canRate) {
-            MinkaButton(
-                text = stringResource(R.string.exchanges_rate),
-                onClick = { onRate(exchange) },
-                style = MinkaButtonStyle.Tonal,
-                enabled = !offline,
+        if (!largeText) ExchangeRowAction(exchange, time, offline, onRate, stacked = false)
+    }
+}
+
+@Composable
+private fun ExchangeRowAction(
+    exchange: Exchange,
+    time: RowTime,
+    offline: Boolean,
+    onRate: (Exchange) -> Unit,
+    stacked: Boolean,
+) {
+    if (exchange.canRate) {
+        MinkaButton(
+            text = stringResource(R.string.exchanges_rate),
+            onClick = { onRate(exchange) },
+            style = MinkaButtonStyle.Tonal,
+            enabled = !offline,
+        )
+    } else {
+        val timestamp: @Composable () -> Unit = {
+            Text(
+                time.text(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (stacked) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
+            ) {
+                timestamp()
+                if (exchange.unreadCount > 0) UnreadCount(exchange.unreadCount)
+            }
         } else {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s4)) {
-                Text(
-                    time.text(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                timestamp()
                 if (exchange.unreadCount > 0) UnreadCount(exchange.unreadCount)
             }
         }

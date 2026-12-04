@@ -118,7 +118,9 @@ private fun openingText(point: SafePoint): String {
 
 /**
  * 6.10 and 6.34 (finding 23): the card names who proposes; only the recipient sees "Cambiar" / "Aceptar",
- * the sender sees "Esperando respuesta de Lucía" and "Retirar".
+ * the sender sees "Esperando respuesta de Lucía" and "Retirar". When [compact] (keyboard open, landscape) it folds
+ * into one row (E2) that keeps the answer at hand: "Aceptar" for the recipient ("Cambiar" returns with the room),
+ * "Retirar" for the sender.
  */
 @Composable
 fun MeetingCard(
@@ -130,7 +132,13 @@ fun MeetingCard(
     onChange: () -> Unit,
     onAccept: () -> Unit,
     onWithdraw: () -> Unit,
+    compact: Boolean = false,
+    tight: Boolean = false,
 ) {
+    if (compact) {
+        CompactMeetingCard(meeting, counterpart, toAnswer, acting, zone, onAccept, onWithdraw, tight)
+        return
+    }
     Surface(
         Modifier.fillMaxWidth().padding(horizontal = MinkaSpacing.s16, vertical = MinkaSpacing.s8),
         shape = MaterialTheme.shapes.large,
@@ -200,6 +208,58 @@ fun MeetingCard(
                         enabled = !acting,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactMeetingCard(
+    meeting: Meeting,
+    counterpart: String,
+    toAnswer: Boolean,
+    acting: Boolean,
+    zone: ZoneId,
+    onAccept: () -> Unit,
+    onWithdraw: () -> Unit,
+    tight: Boolean,
+) {
+    Surface(
+        Modifier.fillMaxWidth().padding(horizontal = MinkaSpacing.s16, vertical = if (tight) 0.dp else MinkaSpacing.s4),
+        shape = MaterialTheme.shapes.large,
+        color = MinkaTheme.colors.raised,
+    ) {
+        val verticalPadding = if (tight) 0.dp else MinkaSpacing.s8
+        Row(
+            Modifier.padding(start = MinkaSpacing.s12, end = MinkaSpacing.s8, top = verticalPadding, bottom = verticalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
+        ) {
+            Icon(Icons.Rounded.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (toAnswer) {
+                        stringResource(R.string.meeting_proposes, counterpart)
+                    } else {
+                        stringResource(R.string.meeting_you_propose)
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(R.string.meeting_title, meeting.point.name, shortMeeting(meeting.at.atZone(zone))),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            if (toAnswer) {
+                MinkaButton(stringResource(R.string.meeting_accept), onClick = onAccept, loading = acting)
+            } else {
+                MinkaButton(
+                    stringResource(R.string.meeting_withdraw),
+                    onClick = onWithdraw,
+                    style = MinkaButtonStyle.Text,
+                    enabled = !acting,
+                )
             }
         }
     }

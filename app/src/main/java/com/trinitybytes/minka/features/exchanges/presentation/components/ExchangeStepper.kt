@@ -35,10 +35,10 @@ const val StepperCompactFontScale = 1.5f
 /**
  * Figma Exchange stepper (`516:332`): done steps carry a check, the current one a ring and a semibold label,
  * upcoming ones an outlined dot (all indicators ≥3:1 on the surface). At large font scale it reads
- * "Paso 2 de 4 · Coordinación". TalkBack gets one description for the whole stepper ("Paso 2 de 4: Coordinación").
+ * "Paso 2 de 4 · Coordinación", as it does when [compact] (a thread short of height). TalkBack gets one description for the whole stepper ("Paso 2 de 4: Coordinación").
  */
 @Composable
-fun ExchangeStepper(state: StepperState, modifier: Modifier = Modifier) {
+fun ExchangeStepper(state: StepperState, modifier: Modifier = Modifier, compact: Boolean = false) {
     val steps = ExchangeStep.entries
     val position = state.current.ordinal + 1
     val currentLabel = stringResource(state.current.labelRes)
@@ -48,7 +48,7 @@ fun ExchangeStepper(state: StepperState, modifier: Modifier = Modifier) {
         stringResource(R.string.exchange_step_description, position, steps.size, currentLabel)
     }
     val semantics = Modifier.clearAndSetSemantics { contentDescription = description }
-    if (LocalDensity.current.fontScale >= StepperCompactFontScale) {
+    if (compact || LocalDensity.current.fontScale >= StepperCompactFontScale) {
         // The single line already says it all, so TalkBack reads the text itself.
         Text(
             text = if (state.allDone) description else {

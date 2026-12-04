@@ -6,12 +6,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -30,6 +35,7 @@ import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -72,9 +78,10 @@ import com.trinitybytes.minka.features.exchanges.presentation.components.monthTi
 import com.trinitybytes.minka.features.exchanges.presentation.components.rowTime
 import com.trinitybytes.minka.features.exchanges.presentation.components.shortDate
 import com.trinitybytes.minka.navigation.LocalExchangesRequest
+import com.trinitybytes.minka.navigation.LocalOpenExchangeId
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
-import kotlinx.coroutines.launch
 
 /** What the list can ask for; the stateless content receives it instead of a ViewModel. */
 data class ExchangesActions(
@@ -114,6 +121,7 @@ fun ExchangesScreen(
         now = Instant.now(),
         zone = ZoneId.systemDefault(),
         snackbar = snackbar,
+        selectedId = LocalOpenExchangeId.current,
         actions = ExchangesActions(
             onOpen = { onOpenThread(it.id) },
             onRate = { onRate(it.id) },
@@ -135,6 +143,7 @@ fun ExchangesContent(
     snackbar: SnackbarHostState,
     actions: ExchangesActions,
     modifier: Modifier = Modifier,
+    selectedId: String? = null,
 ) {
     MinkaMessageEffect(
         hostState = snackbar,
@@ -188,8 +197,8 @@ fun ExchangesContent(
             }
             when {
                 state.loading -> ExchangesSkeleton()
-                state.tab == ExchangesTabKind.ACTIVE -> ActiveTab(state, now, zone, actions)
-                else -> HistoryTab(state, zone, actions)
+                state.tab == ExchangesTabKind.ACTIVE -> ActiveTab(state, now, zone, actions, selectedId)
+                else -> HistoryTab(state, zone, actions, selectedId)
             }
         }
         MinkaSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -197,7 +206,13 @@ fun ExchangesContent(
 }
 
 @Composable
-private fun ActiveTab(state: ExchangesUiState, now: Instant, zone: ZoneId, actions: ExchangesActions) {
+private fun ActiveTab(
+    state: ExchangesUiState,
+    now: Instant,
+    zone: ZoneId,
+    actions: ExchangesActions,
+    selectedId: String?,
+) {
     val sections = state.sections
     val filter = state.filter
     if (sections.isEmpty() && filter == null) {
@@ -231,6 +246,7 @@ private fun ActiveTab(state: ExchangesUiState, now: Instant, zone: ZoneId, actio
                     offline = state.offline,
                     onOpen = actions.onOpen,
                     onRate = actions.onRate,
+                    selected = exchange.id == selectedId,
                 )
             }
         }
@@ -238,7 +254,7 @@ private fun ActiveTab(state: ExchangesUiState, now: Instant, zone: ZoneId, actio
 }
 
 @Composable
-private fun HistoryTab(state: ExchangesUiState, zone: ZoneId, actions: ExchangesActions) {
+private fun HistoryTab(state: ExchangesUiState, zone: ZoneId, actions: ExchangesActions, selectedId: String?) {
     val months = historyMonths(state.history, zone)
     if (months.isEmpty()) {
         EmptyState(
@@ -252,7 +268,7 @@ private fun HistoryTab(state: ExchangesUiState, zone: ZoneId, actions: Exchanges
             item(key = "month-${month.month}", contentType = "heading") {
                 GroupHeading(monthTitle(month.month.atDay(1)))
             }
-            historyRows(month.exchanges, zone, state.offline, actions)
+            historyRows(month.exchanges, zone, state.offline, actions, selectedId)
         }
     }
 }
@@ -262,6 +278,7 @@ private fun LazyListScope.historyRows(
     zone: ZoneId,
     offline: Boolean,
     actions: ExchangesActions,
+    selectedId: String?,
 ) {
     items(exchanges, key = { "history-${it.id}" }, contentType = { "row" }) { exchange ->
         ExchangeRow(
@@ -271,6 +288,7 @@ private fun LazyListScope.historyRows(
             offline = offline,
             onOpen = actions.onOpen,
             onRate = actions.onRate,
+            selected = exchange.id == selectedId,
         )
     }
 }
@@ -412,6 +430,27 @@ private fun NoActiveExchanges(onExplore: () -> Unit, onViewHistory: () -> Unit) 
             text = stringResource(R.string.exchanges_view_history),
             onClick = onViewHistory,
             style = MinkaButtonStyle.Text,
+        )
+    }
+}
+
+/**
+ * 6.04 expanded with nothing chosen (Figma `527:9749`): the detail pane invites to pick an exchange; no thread
+ * opens by itself.
+ */
+@Composable
+fun ExchangesDetailPlaceholder(modifier: Modifier = Modifier) {
+    Surface(
+        modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End))
+            .padding(top = MinkaSpacing.s8, end = MinkaSpacing.s16, bottom = MinkaSpacing.s16),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+        EmptyState(
+            title = stringResource(R.string.exchanges_pick_title),
+            body = stringResource(R.string.exchanges_pick_body),
         )
     }
 }

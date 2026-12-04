@@ -1,11 +1,21 @@
 package com.trinitybytes.minka.features.exchanges.presentation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.domain.ClosingCode
@@ -18,7 +28,12 @@ import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingAct
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingContent
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingMode
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingUiState
+import com.trinitybytes.minka.features.exchanges.presentation.closing.ExpandedClosingPromptBody
+import com.trinitybytes.minka.features.exchanges.presentation.closing.PromptAction
+import com.trinitybytes.minka.navigation.ExpandedWindow
+import com.trinitybytes.minka.navigation.assertInCenteredPanel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -152,5 +167,69 @@ class ClosingContentTest {
         compose.onNodeWithText("Escribir a Lucía").assertIsDisplayed()
         compose.onNodeWithText("Reintentar").performClick()
         compose.runOnIdle { assertEquals(true, retried) }
+    }
+
+    private val closing = fixed.copy(status = ExchangeStatus.CLOSING, confirmedBy = setOf(ExchangeRole.PROPOSER))
+
+    private fun confirmActionsCenterY(): Pair<Float, Float> {
+        val notYet = compose.onNodeWithText("Todavía no").getUnclippedBoundsInRoot()
+        val confirm = compose.onNodeWithText("Confirmar intercambio").getUnclippedBoundsInRoot()
+        return ((notYet.top + notYet.bottom) / 2).value to ((confirm.top + confirm.bottom) / 2).value
+    }
+
+    @Test fun expandedConfirmationShowsADialogWithBothActions() {
+        compose.setContent {
+            MinkaTheme { ClosingContent(state(ClosingMode.SHOW, closing), ClosingActions(), zone = SampleZone, expanded = true) }
+        }
+        compose.onNode(isDialog()).assertExists()
+        compose.onNodeWithText("Confirma el intercambio").assertIsDisplayed()
+        val notYet = compose.onNodeWithText("Todavía no").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val confirm = compose.onNodeWithText("Confirmar intercambio").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(notYet.right <= confirm.left || notYet.bottom <= confirm.top)
+    }
+
+    @Test fun expandedConfirmationBodyAlignsActionsSideBySide() {
+        val host = DpSize(600.dp, 500.dp)
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(host)) {
+                MinkaTheme {
+                    Box(Modifier.width(host.width)) {
+                        ExpandedClosingPromptBody(
+                            title = "Confirma el intercambio",
+                            primary = PromptAction("Confirmar intercambio", {}),
+                            secondary = PromptAction("Todavía no", {}),
+                        ) {}
+                    }
+                }
+            }
+        }
+        val notYet = compose.onNodeWithText("Todavía no").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val confirm = compose.onNodeWithText("Confirmar intercambio").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val (notYetY, confirmY) = confirmActionsCenterY()
+        assertEquals("Actions should have the same vertical center", confirmY, notYetY, 1f)
+        assertTrue("Secondary action should be before the primary on the same row", notYet.right <= confirm.left)
+    }
+
+    @Test fun onACompactWindowTheConfirmationStaysASheetWithStackedActions() {
+        show(state(ClosingMode.SHOW, closing))
+        compose.onNodeWithText("Confirma el intercambio").assertIsDisplayed()
+        val (notYet, confirm) = confirmActionsCenterY()
+        assertTrue(notYet > confirm + 20f)
+    }
+
+    @Test fun onAnExpandedWindowTheCodeSitsInACenteredPanel() {
+        compose.setContent {
+            ExpandedWindow {
+                MinkaTheme {
+                    ClosingContent(
+                        state(ClosingMode.SHOW).copy(code = ClosingCode("ex", "MNK-TR-7KPW", "token")),
+                        ClosingActions(),
+                        zone = SampleZone,
+                        expanded = true,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Volver").assertInCenteredPanel(compose.onRoot())
     }
 }

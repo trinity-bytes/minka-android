@@ -4,12 +4,13 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import com.trinitybytes.minka.features.exchanges.presentation.list.ExchangesScreen
-import com.trinitybytes.minka.features.exchanges.presentation.propose.ProposalSentScreen
-import com.trinitybytes.minka.features.exchanges.presentation.propose.ProposeScreen
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingMode
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingRoute
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingScreen
+import com.trinitybytes.minka.features.exchanges.presentation.list.ExchangesDetailPlaceholder
+import com.trinitybytes.minka.features.exchanges.presentation.list.ExchangesScreen
+import com.trinitybytes.minka.features.exchanges.presentation.propose.ProposalSentScreen
+import com.trinitybytes.minka.features.exchanges.presentation.propose.ProposeScreen
 import com.trinitybytes.minka.features.exchanges.presentation.rating.RateRoute
 import com.trinitybytes.minka.features.exchanges.presentation.rating.RateScreen
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ExchangeThreadScreen
@@ -18,6 +19,7 @@ import com.trinitybytes.minka.features.items.presentation.detail.ListingDetailRo
 import com.trinitybytes.minka.features.profile.presentation.OwnerProfileRoute
 import com.trinitybytes.minka.navigation.ExchangesRequest
 import com.trinitybytes.minka.navigation.ExchangesTab
+import com.trinitybytes.minka.navigation.LocalDetailInPane
 import com.trinitybytes.minka.navigation.ShellNavigator
 import kotlinx.serialization.Serializable
 
@@ -42,6 +44,10 @@ data class ProposalSentRoute(
     val get: TradeSide,
 ) : NavKey
 
+/** Metadata of the Intercambios list pane, with the placeholder its detail pane shows before a thread opens. */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+fun exchangesListPane(): Map<String, Any> = ListDetailSceneStrategy.listPane(detailPlaceholder = { ExchangesDetailPlaceholder() })
+
 /**
  * Exchange destinations contributed to the signed-in shell (Figma flow 06). The list is the list pane and the
  * thread the detail pane, like Buscar and the listing detail, so the expanded list-detail of T5 needs no new
@@ -49,7 +55,7 @@ data class ProposalSentRoute(
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun EntryProviderScope<NavKey>.exchangesEntries(navigator: ShellNavigator) {
-    entry<ExchangesTab>(metadata = ListDetailSceneStrategy.listPane()) {
+    entry<ExchangesTab>(metadata = exchangesListPane()) {
         ExchangesScreen(
             onOpenThread = { id -> navigator.open(ExchangeThreadRoute(id)) },
             onRate = { id -> navigator.open(RateRoute(id)) },
@@ -60,7 +66,8 @@ fun EntryProviderScope<NavKey>.exchangesEntries(navigator: ShellNavigator) {
         ExchangeThreadScreen(
             route = key,
             actions = ThreadActions(
-                onBack = navigator::back,
+                // Beside the list (expanded) the thread is a pane: no back arrow, system back still pops it.
+                onBack = navigator::back.takeUnless { LocalDetailInPane.current },
                 onOpenListing = { id -> navigator.open(ListingDetailRoute(id)) },
                 onReject = { exchange ->
                     navigator.showExchanges(ExchangesRequest.Reject(exchange.id, exchange.counterpart.name))

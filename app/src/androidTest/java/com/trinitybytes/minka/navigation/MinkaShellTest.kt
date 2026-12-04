@@ -3,25 +3,29 @@ package com.trinitybytes.minka.navigation
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.test.espresso.Espresso
-import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
+import com.trinitybytes.minka.features.exchanges.presentation.ExchangeThreadRoute
+import com.trinitybytes.minka.features.exchanges.presentation.exchangesListPane
 import kotlinx.serialization.Serializable
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +53,24 @@ private val standIns: EntryProviderScope<NavKey>.(ShellNavigator) -> Unit = { na
         }
     }
     entry<ExchangesTab> { Text("Intercambios screen") }
+    entry<ProfileTab> { Text("Perfil screen") }
+}
+
+/** Intercambios as list and thread panes, with the production list metadata and placeholder. */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+private val paneStandIns: EntryProviderScope<NavKey>.(ShellNavigator) -> Unit = { navigator ->
+    entry<HomeTab> { Text("Inicio screen") }
+    entry<SearchTab> { Text("Buscar screen") }
+    entry<ExchangesTab>(metadata = exchangesListPane()) {
+        Column {
+            Text("Intercambios screen")
+            Text("Marcado: ${LocalOpenExchangeId.current ?: "ninguno"}")
+            Button(onClick = { navigator.open(ExchangeThreadRoute("ex1")) }) { Text("Abrir hilo") }
+        }
+    }
+    entry<ExchangeThreadRoute>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+        Text(if (LocalDetailInPane.current) "Hilo ${key.exchangeId} en panel" else "Hilo ${key.exchangeId} a pantalla completa")
+    }
     entry<ProfileTab> { Text("Perfil screen") }
 }
 
@@ -109,5 +131,25 @@ class MinkaShellTest {
         compose.onAllNodesWithContentDescription("Publicar").assertCountEquals(0)
         compose.onAllNodes(hasText("Publicar"), useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodes(hasText("Buscar") and hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test fun anExpandedWindowShowsTheIntercambiosListBesideAPlaceholderAndThenTheThread() {
+        compose.setContent { ExpandedWindow { MinkaTheme { MinkaShell(tabEntries = paneStandIns) } } }
+        compose.onNode(hasText("Intercambios") and hasClickAction()).performClick()
+        compose.onNodeWithText("Elige un intercambio").assertIsDisplayed()
+        compose.onNodeWithText("Su hilo, el encuentro y el cierre aparecen aquí.").assertIsDisplayed()
+        compose.onNodeWithText("Abrir hilo").performClick()
+        compose.onNodeWithText("Intercambios screen").assertIsDisplayed()
+        compose.onNodeWithText("Hilo ex1 en panel").assertIsDisplayed()
+        compose.onNodeWithText("Marcado: ex1").assertIsDisplayed()
+    }
+
+    @Test fun aCompactWindowOpensTheThreadFullScreenWithoutMarkingTheList() {
+        compose.setContent { MinkaTheme { MinkaShell(tabEntries = paneStandIns) } }
+        compose.onNode(hasText("Intercambios") and hasClickAction()).performClick()
+        compose.onNodeWithText("Elige un intercambio").assertDoesNotExist()
+        compose.onNodeWithText("Abrir hilo").performClick()
+        compose.onNodeWithText("Hilo ex1 a pantalla completa").assertIsDisplayed()
+        compose.onNodeWithText("Intercambios screen").assertDoesNotExist()
     }
 }

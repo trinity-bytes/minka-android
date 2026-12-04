@@ -61,16 +61,18 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBar
 import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
 import com.trinitybytes.minka.core.designsystem.component.formColumnWidth
 import com.trinitybytes.minka.core.designsystem.component.initialsOf
+import com.trinitybytes.minka.core.designsystem.component.isExpandedWindow
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
 import com.trinitybytes.minka.features.exchanges.domain.MAX_STARS
+import com.trinitybytes.minka.features.exchanges.presentation.components.FormPanel
 import com.trinitybytes.minka.features.exchanges.presentation.components.firstName
 import com.trinitybytes.minka.features.exchanges.presentation.components.shortDate
 import com.trinitybytes.minka.features.exchanges.presentation.components.tradeTitle
-import java.time.ZoneId
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import java.time.ZoneId
 
 /** 6.17: rate the other person of a completed exchange. */
 @Serializable
@@ -116,6 +118,7 @@ fun RateScreen(
             onSend = viewModel::send,
         ),
         snackbar,
+        expanded = isExpandedWindow(),
     )
 }
 
@@ -125,14 +128,18 @@ fun RateContent(
     actions: RateActions,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     zone: ZoneId = ZoneId.systemDefault(),
+    expanded: Boolean = false,
 ) {
     val exchange = state.exchange
     Box(Modifier.fillMaxSize()) {
-        when {
-            exchange != null -> RateForm(state, exchange, actions, zone)
-            state.loading -> MinkaLoadingIndicator(Modifier.align(Alignment.Center))
-            state.error == ExchangesError.Offline -> MinkaOfflineScreen(onBack = actions.onBack, onRetry = actions.onRetry)
-            else -> MinkaLoadErrorScreen(onBack = actions.onBack, onRetry = actions.onRetry)
+        FormPanel(expanded) {
+            when {
+                exchange != null -> RateForm(state, exchange, actions, zone)
+                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { MinkaLoadingIndicator() }
+                state.error == ExchangesError.Offline ->
+                    MinkaOfflineScreen(onBack = actions.onBack, onRetry = actions.onRetry)
+                else -> MinkaLoadErrorScreen(onBack = actions.onBack, onRetry = actions.onRetry)
+            }
         }
         MinkaSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing))
     }

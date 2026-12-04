@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,6 +14,8 @@ import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
 import com.trinitybytes.minka.features.exchanges.presentation.rating.RateActions
 import com.trinitybytes.minka.features.exchanges.presentation.rating.RateContent
 import com.trinitybytes.minka.features.exchanges.presentation.rating.RateUiState
+import com.trinitybytes.minka.navigation.ExpandedWindow
+import com.trinitybytes.minka.navigation.assertInCenteredPanel
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -68,5 +71,22 @@ class RateContentTest {
             }
         }
         compose.onNodeWithText("Elige de 1 a 5 estrellas").assertIsDisplayed()
+    }
+
+    @Test fun onAnExpandedWindowTheFormSitsInACenteredPanel() {
+        compose.setContent {
+            ExpandedWindow {
+                MinkaTheme {
+                    RateContent(
+                        RateUiState(loading = false, exchange = completed, stars = 4),
+                        RateActions(),
+                        zone = SampleZone,
+                        expanded = true,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Volver").assertInCenteredPanel(compose.onRoot())
+        compose.onNodeWithText("Enviar calificación").assertInCenteredPanel(compose.onRoot())
     }
 }

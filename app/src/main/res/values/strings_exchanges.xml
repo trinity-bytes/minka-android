@@ -26,6 +26,8 @@
     <string name="exchanges_retry">Reintentar</string>
     <string name="exchanges_filter_clear">Quitar filtro: %1$s</string>
     <string name="exchanges_filter_empty">Ya no hay propuestas por responder para esta publicación.</string>
+    <string name="exchanges_pick_title">Elige un intercambio</string>
+    <string name="exchanges_pick_body">Su hilo, el encuentro y el cierre aparecen aquí.</string>
     <string name="exchanges_empty_title">Aún no tienes intercambios</string>
     <string name="exchanges_empty_body">Propón un intercambio desde cualquier publicación y síguelo paso a paso aquí.</string>
     <string name="exchanges_empty_sticker">Sin dinero de por medio</string>

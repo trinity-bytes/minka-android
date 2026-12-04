@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -90,12 +91,12 @@ import com.trinitybytes.minka.features.exchanges.presentation.components.inSente
 import com.trinitybytes.minka.features.exchanges.presentation.components.viewerGives
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.presentation.component.ListingPhoto
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 import com.trinitybytes.minka.navigation.ExchangesRequest
 import com.trinitybytes.minka.navigation.LocalExchangesRequest
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
 /** What the thread can ask for; the stateless content receives it instead of a ViewModel. */
 data class ThreadActions(
@@ -229,6 +230,10 @@ fun ExchangeThreadContent(
     )
 }
 
+/** Below this height (keyboard open, phone in landscape) the thread folds its summary and meeting (E2). */
+private val CompactThreadHeight = 600.dp
+private val KeyboardSizedThreadHeight = 220.dp
+
 @Composable
 private fun ThreadLayout(state: ThreadUiState, exchange: Exchange, actions: ThreadActions, zone: ZoneId) {
     val name = firstName(exchange.counterpart.name)
@@ -249,30 +254,45 @@ private fun ThreadLayout(state: ThreadUiState, exchange: Exchange, actions: Thre
         )
         return
     }
-    Column(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)),
     ) {
-        ExchangeThreadHeader(exchange, actions.onOpenListing, onBack = actions.onBack) {
-            ThreadMenu(state, exchange, name, actions, onAsk = { asking = it })
-        }
-        val meeting = exchange.meeting
-        if (state.meetingFixed && meeting != null) PinnedMeeting(meeting, zone)
-        if ((state.meetingToAnswer || state.meetingWaiting) && meeting != null) {
-            MeetingCard(
-                meeting = meeting,
-                counterpart = name,
-                toAnswer = state.meetingToAnswer,
-                acting = state.acting,
-                zone = zone,
-                onChange = actions.onChangeMeeting,
-                onAccept = actions.onAcceptMeeting,
-                onWithdraw = actions.onWithdrawMeeting,
+        // E2: with the keyboard open or a phone in landscape the chat would get a sliver, so the summary and the
+        // meeting fold into compact rows.
+        val compact = maxHeight < CompactThreadHeight
+        // A landscape keyboard can leave under 120 dp. Keep the focused field and meeting action usable first.
+        val keyboardSized = maxHeight < KeyboardSizedThreadHeight && !exchange.status.isFinal &&
+            !exchange.blockedByViewer && !exchange.blockedByCounterpart && !state.withdrawing
+        Column(Modifier.fillMaxSize()) {
+            if (!keyboardSized) {
+                ExchangeThreadHeader(exchange, actions.onOpenListing, onBack = actions.onBack, compact = compact) {
+                    ThreadMenu(state, exchange, name, actions, onAsk = { asking = it })
+                }
+            }
+            val meeting = exchange.meeting
+            if (!keyboardSized && state.meetingFixed && meeting != null) PinnedMeeting(meeting, zone)
+            if ((state.meetingToAnswer || state.meetingWaiting) && meeting != null) {
+                MeetingCard(
+                    meeting = meeting,
+                    counterpart = name,
+                    toAnswer = state.meetingToAnswer,
+                    acting = state.acting,
+                    zone = zone,
+                    onChange = actions.onChangeMeeting,
+                    onAccept = actions.onAcceptMeeting,
+                    onWithdraw = actions.onWithdrawMeeting,
+                    compact = compact,
+                    tight = keyboardSized,
+                )
+            }
+            ChatList(state, exchange, actions, zone, Modifier.weight(1f))
+            BottomArea(
+                state, exchange, name, actions,
+                onTemplates = { templatesOpen = true }, onClose = { closingOpen = true }, keyboardSized = keyboardSized,
             )
         }
-        ChatList(state, exchange, actions, zone, Modifier.weight(1f))
-        BottomArea(state, exchange, name, actions, onTemplates = { templatesOpen = true }, onClose = { closingOpen = true })
     }
     if (planner?.step == PlannerStep.TIME) {
         val point = state.plannerPoint
@@ -555,6 +575,7 @@ private fun BottomArea(
     actions: ThreadActions,
     onTemplates: () -> Unit,
     onClose: () -> Unit,
+    keyboardSized: Boolean,
 ) {
     when {
         exchange.blockedByViewer -> BlockedNotice(stringResource(R.string.thread_blocked_notice, name)) {
@@ -588,7 +609,7 @@ private fun BottomArea(
                     size = MinkaButtonSize.Large,
                 )
             }
-            if (state.suggestions.isNotEmpty()) {
+            if (!keyboardSized && state.suggestions.isNotEmpty()) {
                 val texts = state.suggestions.associateWith { it.draftText() }
                 SuggestionRow(state.suggestions) { template ->
                     useTemplate(template, texts[template], state.draft, actions)

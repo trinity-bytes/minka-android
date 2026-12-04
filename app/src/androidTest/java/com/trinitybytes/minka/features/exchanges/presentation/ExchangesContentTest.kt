@@ -1,9 +1,13 @@
 package com.trinitybytes.minka.features.exchanges.presentation
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -13,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
@@ -25,13 +30,13 @@ import com.trinitybytes.minka.features.exchanges.presentation.list.ExchangesTabK
 import com.trinitybytes.minka.features.exchanges.presentation.list.ExchangesUiState
 import com.trinitybytes.minka.features.exchanges.presentation.list.ListingFilter
 import com.trinitybytes.minka.features.exchanges.presentation.list.PendingReject
-import java.time.Instant
-import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.ZoneOffset
 
 /** Mis intercambios 6.04–6.06 and 6.22–6.27 from stateless content. */
 @RunWith(AndroidJUnit4::class)
@@ -77,6 +82,31 @@ class ExchangesContentTest {
         assertEquals("rate", rated?.id)
         compose.onNodeWithText("Propuesta de Lucía M.").performClick()
         assertEquals("answer", opened?.id)
+    }
+
+    @Test fun largeTextTradeTitleFitsBesideThePhotosWithoutLosingTheRateAction() {
+        val longTitle = "Recetario peruano de cocina criolla"
+        val trade = all.first().let { it.copy(requested = it.requested.copy(title = longTitle)) }
+        var rated: Exchange? = null
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
+                MinkaTheme {
+                    ExchangesContent(
+                        ExchangesUiState(loading = false, exchanges = listOf(trade)),
+                        now, ZoneOffset.UTC, SnackbarHostState(), ExchangesActions(onRate = { rated = it }),
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText(longTitle, substring = true, useUnmergedTree = true).performSemanticsAction(
+            SemanticsActions.GetTextLayoutResult,
+        ) { getLayouts ->
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            assertTrue(getLayouts(layouts))
+            assertTrue("Trade title overflows at 200% font scale", !layouts.single().hasVisualOverflow)
+        }
+        compose.onNodeWithText("Calificar").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(trade, rated) }
     }
 
     @Test fun offlineDisablesCalificarButKeepsTheList() {
@@ -162,5 +192,22 @@ class ExchangesContentTest {
         compose.onNodeWithText("Deshacer").performClick()
         compose.waitForIdle()
         assertTrue(undone)
+    }
+
+    @Test fun theRowWhoseThreadIsOpenBesideTheListIsMarkedSelected() {
+        compose.setContent {
+            MinkaTheme {
+                ExchangesContent(
+                    ExchangesUiState(loading = false, exchanges = all),
+                    now,
+                    ZoneOffset.UTC,
+                    SnackbarHostState(),
+                    ExchangesActions(),
+                    selectedId = "answer",
+                )
+            }
+        }
+        compose.onNode(hasText("Propuesta de Lucía M.") and hasClickAction(), useUnmergedTree = false).assertIsSelected()
+        compose.onNode(hasText("Enviada", substring = true) and hasClickAction()).assertIsNotSelected()
     }
 }

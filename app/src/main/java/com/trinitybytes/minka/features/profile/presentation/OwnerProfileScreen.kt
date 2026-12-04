@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,63 +12,65 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PersonOff
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.component.MinkaButton
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonStyle
 import com.trinitybytes.minka.core.designsystem.component.MinkaDialog
+import com.trinitybytes.minka.core.designsystem.component.MinkaErrorState
+import com.trinitybytes.minka.core.designsystem.component.MinkaLoadingIndicator
 import com.trinitybytes.minka.core.designsystem.component.MinkaSnackbarHost
+import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBar
 import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
+import com.trinitybytes.minka.core.designsystem.component.isExpandedWindow
+import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
+import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.presentation.components.firstName
 import com.trinitybytes.minka.features.exchanges.presentation.reviews.ReviewCard
 import com.trinitybytes.minka.features.exchanges.presentation.reviews.ReviewSummary
 import com.trinitybytes.minka.features.exchanges.presentation.reviews.ReviewsEmpty
 import com.trinitybytes.minka.features.exchanges.presentation.reviews.ReviewsSummaryCard
-import java.time.Instant
-import kotlinx.coroutines.launch
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.PersonOff
-import androidx.compose.material.icons.rounded.WifiOff
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.trinitybytes.minka.R
-import com.trinitybytes.minka.core.designsystem.component.MinkaErrorState
-import com.trinitybytes.minka.core.designsystem.component.MinkaLoadingIndicator
-import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBar
-import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
-import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.items.presentation.component.ListingCard
+import kotlinx.coroutines.launch
+import java.time.Instant
 
 private val CardMinWidth = 164.dp
 
@@ -116,6 +119,7 @@ fun OwnerProfileScreen(
             onUnblock = viewModel::unblock,
         ),
         snackbar = snackbar,
+        expanded = isExpandedWindow(),
     )
 }
 
@@ -128,6 +132,7 @@ internal fun OwnerProfileContent(
     actions: OwnerProfileActions = OwnerProfileActions(),
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     now: Instant = Instant.now(),
+    expanded: Boolean = false,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
     val name = state.profile?.owner?.name?.let(::firstName).orEmpty()
@@ -146,7 +151,7 @@ internal fun OwnerProfileContent(
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    profile != null -> OwnerListings(state, onOpenListing, actions, now)
+                    profile != null -> OwnerListings(state, onOpenListing, actions, now, expanded)
                     state.loading -> MinkaLoadingIndicator()
                     state.notFound -> CenteredError(
                         icon = Icons.Rounded.PersonOff,
@@ -243,8 +248,17 @@ private fun ProfileTabs(tab: OwnerProfileTab, onSelect: (OwnerProfileTab) -> Uni
     }
 }
 
-/** 11.04 inside 11.02: the summary and the revealed reviews, or 11.13 when there are none (D9). */
-private fun LazyGridScope.reviewsTab(state: OwnerProfileUiState, ownerName: String, now: Instant, onRetry: () -> Unit) {
+/**
+ * 11.04 inside 11.02: the summary and the revealed reviews, or 11.13 when there are none (D9). On an [expanded]
+ * window the summary stays beside the reviews (Figma `528:11617`) instead of above them.
+ */
+private fun LazyGridScope.reviewsTab(
+    state: OwnerProfileUiState,
+    ownerName: String,
+    now: Instant,
+    onRetry: () -> Unit,
+    expanded: Boolean,
+) {
     val reviews = state.reviews
     item(span = { GridItemSpan(maxLineSpan) }, contentType = "reviews-title") {
         Text(
@@ -268,6 +282,15 @@ private fun LazyGridScope.reviewsTab(state: OwnerProfileUiState, ownerName: Stri
         reviews.reviews.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
             ReviewsEmpty(firstName(ownerName))
         }
+        expanded -> item(span = { GridItemSpan(maxLineSpan) }, contentType = "reviews-panes") {
+            // Reviews are few (revealed ones only), so one row holds both panes without a nested lazy list.
+            Row(horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s24), verticalAlignment = Alignment.Top) {
+                ReviewsSummaryCard(ReviewSummary.of(reviews), Modifier.width(ReviewsSummaryWidth))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s12)) {
+                    reviews.reviews.forEach { review -> ReviewCard(review, now) }
+                }
+            }
+        }
         else -> {
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "summary") {
                 ReviewsSummaryCard(ReviewSummary.of(reviews))
@@ -281,12 +304,16 @@ private fun LazyGridScope.reviewsTab(state: OwnerProfileUiState, ownerName: Stri
     }
 }
 
+/** Width of 11.04's summary pane beside the reviews (Figma expanded 11.04). */
+private val ReviewsSummaryWidth = 320.dp
+
 @Composable
 private fun OwnerListings(
     state: OwnerProfileUiState,
     onOpenListing: (String) -> Unit,
     actions: OwnerProfileActions,
     now: Instant,
+    expanded: Boolean,
 ) {
     val profile = checkNotNull(state.profile)
     LazyVerticalGrid(
@@ -310,7 +337,7 @@ private fun OwnerListings(
             ProfileTabs(state.tab, actions.onSelectTab)
         }
         if (state.tab == OwnerProfileTab.REVIEWS) {
-            reviewsTab(state, profile.owner.name, now, actions.onRetryReviews)
+            reviewsTab(state, profile.owner.name, now, actions.onRetryReviews, expanded)
         } else if (profile.activeListings.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
                 Text(
