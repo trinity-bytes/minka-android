@@ -151,7 +151,7 @@ Flujo 06 Intercambios 6.01–6.10 y 6.12–6.17, flujo 07 Chat 7.01–7.05 y Per
 - [x] Fase 1 — Sistema de diseño
 - [x] Fase 2 — Onboarding + IAM
 - [x] Fase 3 — Items
-- [ ] Fase 4 — Exchanges + chat
+- [x] Fase 4 — Exchanges + chat
 - [ ] Fase 5 — Prueba cerrada
 - [ ] Fase 6 — Post-MVP
 
