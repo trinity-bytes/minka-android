@@ -5,6 +5,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -24,6 +28,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.presentation.ExchangeThreadRoute
 import com.trinitybytes.minka.features.exchanges.presentation.exchangesListPane
+import com.trinitybytes.minka.features.items.presentation.detail.ListingDetailRoute
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -112,6 +117,57 @@ class MinkaShellTest {
         Espresso.pressBack()
         compose.onNodeWithText("Intercambios screen").assertIsDisplayed()
         compose.onNode(hasText("Intercambios") and hasClickAction()).assertIsSelected()
+    }
+
+    private val listingStandIns: EntryProviderScope<NavKey>.(ShellNavigator) -> Unit = { navigator ->
+        standIns(navigator)
+        entry<ListingDetailRoute> { key -> Text("Detalle de ${key.listingId}") }
+    }
+
+    @Test fun verPublicacionOpensTheListingDetailOnceAboveTheCurrentTab() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            // The root keeps the request until the shell reports it handled, as MinkaNavHost does.
+            var request by rememberSaveable(stateSaver = OpenListingEventSaver) {
+                mutableStateOf<OpenListingEvent?>(OpenListingEvent("l42"))
+            }
+            MinkaTheme {
+                MinkaShell(
+                    tabEntries = listingStandIns,
+                    openListing = request,
+                    onOpenListingHandled = { request = null },
+                )
+            }
+        }
+        compose.onNodeWithText("Detalle de l42").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithText("Inicio screen").assertIsDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Inicio screen").assertIsDisplayed()
+        compose.onNodeWithText("Detalle de l42").assertDoesNotExist()
+    }
+
+    @Test fun aRecreatedShellDoesNotReopenAListingItAlreadyOpened() {
+        var request by mutableStateOf<OpenListingEvent?>(OpenListingEvent("l42"))
+        var shown by mutableStateOf(true)
+        compose.setContent {
+            MinkaTheme {
+                // Leaving and re-entering composition is what a new Inicio entry does after replaceAll.
+                if (shown) {
+                    MinkaShell(
+                        tabEntries = listingStandIns,
+                        openListing = request,
+                        onOpenListingHandled = { request = null },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Detalle de l42").assertIsDisplayed()
+        shown = false
+        compose.waitForIdle()
+        shown = true
+        compose.onNodeWithText("Inicio screen").assertIsDisplayed()
+        compose.onNodeWithText("Detalle de l42").assertDoesNotExist()
     }
 
     @Test fun selectedTabSurvivesStateRestoration() {
