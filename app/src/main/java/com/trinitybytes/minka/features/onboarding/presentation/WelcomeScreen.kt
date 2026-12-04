@@ -2,6 +2,8 @@ package com.trinitybytes.minka.features.onboarding.presentation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -35,13 +37,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -66,9 +74,12 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaGoogleButton
 import com.trinitybytes.minka.core.designsystem.component.isExpandedWidth
 import com.trinitybytes.minka.core.designsystem.component.MinkaSticker
 import com.trinitybytes.minka.core.designsystem.component.MinkaStickerTone
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
+import kotlinx.coroutines.delay
 
 /** Figma 1.02–1.04. The access group on the last step leads to registration and sign-in. */
 @Composable
@@ -105,6 +116,11 @@ fun WelcomeContent(
     LaunchedEffect(uiState.step) {
         if (pagerState.currentPage != uiState.step) pagerState.animateScrollToPage(uiState.step)
     }
+    // The first screen's entrance plays once: a rotation or a return to the first page does not replay it.
+    val reduced = LocalReducedMotion.current
+    var introSeen by rememberSaveable { mutableStateOf(false) }
+    val playIntro = remember { !introSeen && !reduced }
+    LaunchedEffect(Unit) { introSeen = true }
     val stepShown by rememberUpdatedState(onStepShown)
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { stepShown(it) }
@@ -132,6 +148,10 @@ fun WelcomeContent(
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
             WelcomePage(
                 step = page,
+                pageOffset = {
+                    if (reduced) 0f else (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                },
+                intro = playIntro && page == 0,
                 onNext = onNext,
                 onCreateAccount = onCreateAccount,
                 onSignIn = onSignIn,
@@ -144,6 +164,8 @@ fun WelcomeContent(
 @Composable
 private fun WelcomePage(
     step: Int,
+    pageOffset: () -> Float,
+    intro: Boolean,
     onNext: () -> Unit,
     onCreateAccount: () -> Unit,
     onSignIn: () -> Unit,
@@ -152,10 +174,10 @@ private fun WelcomePage(
     val content = WelcomeSteps[step]
     val isLastStep = step == WelcomeUiState.LAST_STEP
     AdaptivePhotoLayout(
-        photo = { photoModifier -> PhotoStage(content, photoModifier) },
+        photo = { photoModifier -> PhotoStage(content, pageOffset, photoModifier.introEntrance(intro, order = 0)) },
         modifier = Modifier.fillMaxSize().padding(MinkaSpacing.s16),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s12)) {
+        Column(Modifier.introEntrance(intro, order = 1), verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s12)) {
             Text(
                 text = stringResource(content.title),
                 style = MaterialTheme.typography.displaySmall,
@@ -192,7 +214,7 @@ private fun WelcomePage(
             }
         } else {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().introEntrance(intro, order = 2),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -254,12 +276,14 @@ internal fun AdaptivePhotoLayout(
     }
 }
 
+private const val ParallaxFactor = 0.2f
+
 /** The least the photo stage shrinks to before the texts and actions start scrolling (design A5). */
 private val MinPhotoHeight = 96.dp
 
 /** The bento stage: a blob photo that runs off its right and bottom edges, the icon disc and a sticker. */
 @Composable
-private fun PhotoStage(content: WelcomeStepContent, modifier: Modifier = Modifier) {
+private fun PhotoStage(content: WelcomeStepContent, pageOffset: () -> Float, modifier: Modifier = Modifier) {
     val accent = content.accent.colors()
     Box(modifier.clip(MinkaShapes.bento).background(accent.stage)) {
         Image(
@@ -267,6 +291,8 @@ private fun PhotoStage(content: WelcomeStepContent, modifier: Modifier = Modifie
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
+                // Parallax: the photo lags the page by a fifth of the stage width, read at draw time only.
+                .graphicsLayer { translationX = -pageOffset() * size.width * ParallaxFactor }
                 .overflowing(x = 8.dp, y = content.photoTop, extraWidth = 60.dp, extraHeight = content.photoOverflow)
                 .clip(content.blob),
         )
@@ -302,6 +328,24 @@ internal fun Modifier.overflowing(x: Dp, y: Dp, extraWidth: Dp, extraHeight: Dp)
     val placeable = measurable.measure(Constraints.fixed(width, height.coerceAtLeast(0)))
     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x.roundToPx(), y.roundToPx()) }
 }
+
+/**
+ * One-time entrance of the first screen: a fade and a 12 dp rise, each element [order] x the stagger later
+ * (three elements, 40 ms apart). Draw-only; nothing when [play] is false.
+ */
+private fun Modifier.introEntrance(play: Boolean, order: Int): Modifier = if (!play) this else composed {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(order * MinkaMotion.StaggerMs.toLong())
+        progress.animateTo(1f, tween(MinkaMotion.EnterMs, easing = MinkaMotion.EaseOut))
+    }
+    Modifier.graphicsLayer {
+        alpha = progress.value
+        translationY = (1f - progress.value) * IntroRise.toPx()
+    }
+}
+
+private val IntroRise = 12.dp
 
 @Composable
 private fun PageIndicator(step: Int, modifier: Modifier = Modifier) {

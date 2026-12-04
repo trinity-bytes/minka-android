@@ -1,6 +1,7 @@
 package com.trinitybytes.minka.features.items.presentation.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -15,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.component.MinkaBadge
 import com.trinitybytes.minka.core.designsystem.component.MinkaBadgeTone
+import com.trinitybytes.minka.core.designsystem.motion.minkaPressScale
+import com.trinitybytes.minka.core.designsystem.motion.minkaSharedPhoto
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.items.domain.Category
@@ -63,15 +67,18 @@ fun ListingCard(
     /** Marks the result whose detail is open beside the list (Figma expanded 3.05: `brand/mint`). */
     selected: Boolean = false,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val photoModifier = Modifier.minkaSharedPhoto("photo-${listing.id}")
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.minkaPressScale(interaction),
+        interactionSource = interaction,
         shape = MaterialTheme.shapes.large,
         color = if (selected) MinkaTheme.colors.mint else MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
         if (layout == ListingCardLayout.Grid) {
             Column(Modifier.padding(MinkaSpacing.s8), verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s4)) {
-                ListingPhoto(listing.cover, Modifier.fillMaxWidth().height(140.dp))
+                ListingPhoto(listing.cover, Modifier.fillMaxWidth().height(140.dp).then(photoModifier))
                 ListingCardBody(listing, showCondition = false, Modifier.padding(MinkaSpacing.s8))
             }
         } else {
@@ -79,7 +86,7 @@ fun ListingCard(
                 Modifier.heightIn(min = 112.dp).padding(MinkaSpacing.s8),
                 horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
             ) {
-                ListingPhoto(listing.cover, Modifier.size(96.dp))
+                ListingPhoto(listing.cover, Modifier.size(96.dp).then(photoModifier))
                 ListingCardBody(listing, showCondition = true, Modifier.weight(1f))
             }
         }

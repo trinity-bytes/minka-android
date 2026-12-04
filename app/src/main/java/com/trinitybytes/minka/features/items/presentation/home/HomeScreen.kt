@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -60,12 +61,14 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaSnackbarHost
 import com.trinitybytes.minka.core.designsystem.component.MinkaSticker
 import com.trinitybytes.minka.core.designsystem.component.isExpandedWidth
 import com.trinitybytes.minka.core.designsystem.motion.MinkaBone
+import com.trinitybytes.minka.core.designsystem.motion.minkaRiseIn
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.items.domain.Category
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.presentation.component.ListingCard
+import com.trinitybytes.minka.features.items.presentation.component.StateCrossfade
 import com.trinitybytes.minka.features.items.presentation.component.ItemCategories
 import com.trinitybytes.minka.features.items.presentation.component.labelRes
 import com.trinitybytes.minka.navigation.LocalShellExpanded
@@ -129,42 +132,39 @@ internal fun HomeContent(
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
-                    state = gridState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(MinkaSpacing.s16),
-                    verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
-                    horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
-                ) {
-                    if (state.loading) {
-                        item(span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton-header") { SkeletonHeader() }
-                        items(columns * 2, key = { "skeleton-$it" }, contentType = { "skeleton" }) { SkeletonCard() }
-                    } else {
-                        item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                            HomeHeader(state, onOpenSearch, onSelectCategory, onSelectAll, onRefresh)
+                StateCrossfade(state.loading, Modifier.fillMaxSize(), label = "homeLoading") { loading ->
+                    if (loading) {
+                        HomeGrid(columns, rememberLazyGridState(), userScrollEnabled = false) {
+                            item(span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton-header") { SkeletonHeader() }
+                            items(columns * 2, key = { "skeleton-$it" }, contentType = { "skeleton" }) { SkeletonCard() }
                         }
-                        if (state.feed != null) {
-                            item(span = { GridItemSpan(maxLineSpan) }, contentType = "title-nearby") {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        stringResource(R.string.feed_nearby),
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.titleLarge,
-                                    )
-                                    MinkaButton(
-                                        stringResource(R.string.feed_see_all),
-                                        onOpenSearch,
-                                        style = MinkaButtonStyle.Text,
-                                    )
-                                }
+                    } else {
+                        HomeGrid(columns, gridState) {
+                            item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                                HomeHeader(state, onOpenSearch, onSelectCategory, onSelectAll, onRefresh)
                             }
-                            if (nearby.isEmpty()) {
-                                item(span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
-                                    EmptyNearby(onOpenSearch)
+                            if (state.feed != null) {
+                                item(span = { GridItemSpan(maxLineSpan) }, contentType = "title-nearby") {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            stringResource(R.string.feed_nearby),
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.titleLarge,
+                                        )
+                                        MinkaButton(
+                                            stringResource(R.string.feed_see_all),
+                                            onOpenSearch,
+                                            style = MinkaButtonStyle.Text,
+                                        )
+                                    }
                                 }
-                            } else {
-                                listingItems(nearby, expanded, onOpenListing)
+                                if (nearby.isEmpty()) {
+                                    item(span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
+                                        EmptyNearby(onOpenSearch)
+                                    }
+                                } else {
+                                    listingItems(nearby, expanded, onOpenListing)
+                                }
                             }
                         }
                     }
@@ -173,6 +173,25 @@ internal fun HomeContent(
             MinkaSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
     }
+}
+
+@Composable
+private fun HomeGrid(
+    columns: Int,
+    state: LazyGridState,
+    userScrollEnabled: Boolean = true,
+    content: LazyGridScope.() -> Unit,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        state = state,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(MinkaSpacing.s16),
+        verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
+        horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
+        userScrollEnabled = userScrollEnabled,
+        content = content,
+    )
 }
 
 @Composable
@@ -283,7 +302,7 @@ private fun SkeletonCard() {
 @Composable
 private fun EmptyNearby(onOpenSearch: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(vertical = MinkaSpacing.s16),
+        Modifier.fillMaxWidth().minkaRiseIn().padding(vertical = MinkaSpacing.s16),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16),
     ) {

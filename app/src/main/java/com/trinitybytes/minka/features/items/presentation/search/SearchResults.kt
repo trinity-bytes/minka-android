@@ -1,7 +1,6 @@
 package com.trinitybytes.minka.features.items.presentation.search
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,8 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Tune
@@ -40,12 +39,15 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaErrorState
 import com.trinitybytes.minka.core.designsystem.component.MinkaExpressiveShapes
 import com.trinitybytes.minka.core.designsystem.component.MinkaFilterChip
 import com.trinitybytes.minka.core.designsystem.motion.MinkaBone
+import com.trinitybytes.minka.core.designsystem.motion.minkaRiseIn
+import com.trinitybytes.minka.core.designsystem.motion.tabularNumerals
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.presentation.component.ListingCard
 import com.trinitybytes.minka.features.items.presentation.component.ListingCardLayout
+import com.trinitybytes.minka.features.items.presentation.component.StateCrossfade
 import com.trinitybytes.minka.features.items.presentation.component.formatDistance
 import com.trinitybytes.minka.features.items.presentation.component.labelRes
 
@@ -59,30 +61,47 @@ internal fun FilterChips(
     onOpenFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = MinkaSpacing.s16),
+    // A lazy row so a chip that appears or disappears animates in place (`animateItem`); at most five chips.
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = MinkaSpacing.s16),
         horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
     ) {
-        FiltersButton(filters.activeCount, onOpenFilters)
+        item(key = "filters", contentType = "filters") { FiltersButton(filters.activeCount, onOpenFilters) }
         filters.distanceKm?.let { km ->
-            val text = formatDistance(km).orEmpty()
-            MinkaFilterChip(
-                label = stringResource(R.string.search_filter_distance, text),
-                selected = false,
-                onClick = onOpenFilters,
-            )
+            item(key = "distance", contentType = "chip") {
+                MinkaFilterChip(
+                    label = stringResource(R.string.search_filter_distance, formatDistance(km).orEmpty()),
+                    selected = false,
+                    onClick = onOpenFilters,
+                    modifier = Modifier.animateItem(),
+                )
+            }
         }
         filters.condition?.let { condition ->
-            MinkaFilterChip(stringResource(condition.labelRes), selected = false, onClick = onOpenFilters)
+            item(key = "condition", contentType = "chip") {
+                MinkaFilterChip(
+                    stringResource(condition.labelRes),
+                    selected = false,
+                    onClick = onOpenFilters,
+                    modifier = Modifier.animateItem(),
+                )
+            }
         }
         filters.minRating?.let { minRating ->
-            MinkaFilterChip(minRatingLabel(minRating), selected = false, onClick = onOpenFilters)
+            item(key = "rating", contentType = "chip") {
+                MinkaFilterChip(minRatingLabel(minRating), selected = false, onClick = onOpenFilters, modifier = Modifier.animateItem())
+            }
         }
         filters.category?.let { category ->
-            MinkaFilterChip(stringResource(category.labelRes), selected = false, onClick = onOpenFilters)
+            item(key = "category", contentType = "chip") {
+                MinkaFilterChip(
+                    stringResource(category.labelRes),
+                    selected = false,
+                    onClick = onOpenFilters,
+                    modifier = Modifier.animateItem(),
+                )
+            }
         }
     }
 }
@@ -109,7 +128,10 @@ private fun FiltersButton(activeCount: Int, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
         ) {
             Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge)
+            // The count changes while the sheet closes: cross-fade the label, fixed-width digits keep it from jittering.
+            StateCrossfade(label, label = "filtersLabel") {
+                Text(it, style = MaterialTheme.typography.labelLarge.tabularNumerals())
+            }
         }
     }
 }
@@ -182,7 +204,7 @@ internal fun EmptyResults(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = MinkaSpacing.s24),
+        modifier = modifier.fillMaxSize().minkaRiseIn().padding(horizontal = MinkaSpacing.s24),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16, Alignment.CenterVertically),
     ) {
