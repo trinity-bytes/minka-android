@@ -28,8 +28,10 @@ android {
 
     buildTypes {
         release {
+            // R8: code shrinking, optimization, obfuscation and resource shrinking.
+            // Custom keep rules, if any are ever needed, go in src/main/keepRules/*.keep.
             optimization {
-                enable = false
+                enable = true
             }
         }
     }

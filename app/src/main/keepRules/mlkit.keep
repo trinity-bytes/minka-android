@@ -1,0 +1,7 @@
+# ML Kit (code scanner) discovers its component registrars from manifest meta-data and creates them
+# with reflection through their no-arg constructor. firebase-components 16.1.0 only ships
+# "-keep class * implements ComponentRegistrar", which in R8 full mode keeps the class but not its
+# constructor, so GmsBarcodeScanning.getClient() crashed with a NullPointerException in release.
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    <init>();
+}
