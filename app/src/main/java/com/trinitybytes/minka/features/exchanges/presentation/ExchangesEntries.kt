@@ -4,6 +4,7 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.trinitybytes.minka.core.designsystem.motion.NavMotion
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingMode
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingRoute
 import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingScreen
@@ -46,7 +47,8 @@ data class ProposalSentRoute(
 
 /** Metadata of the Intercambios list pane, with the placeholder its detail pane shows before a thread opens. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
-fun exchangesListPane(): Map<String, Any> = ListDetailSceneStrategy.listPane(detailPlaceholder = { ExchangesDetailPlaceholder() })
+fun exchangesListPane(): Map<String, Any> =
+    ListDetailSceneStrategy.listPane(detailPlaceholder = { ExchangesDetailPlaceholder() }) + NavMotion.stillListPane()
 
 /**
  * Exchange destinations contributed to the signed-in shell (Figma flow 06). The list is the list pane and the
@@ -62,7 +64,7 @@ fun EntryProviderScope<NavKey>.exchangesEntries(navigator: ShellNavigator) {
             onExplore = navigator::openSearch,
         )
     }
-    entry<ExchangeThreadRoute>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+    entry<ExchangeThreadRoute>(metadata = ListDetailSceneStrategy.detailPane() + NavMotion.crossFadingDetailPane()) { key ->
         ExchangeThreadScreen(
             route = key,
             actions = ThreadActions(
@@ -82,7 +84,7 @@ fun EntryProviderScope<NavKey>.exchangesEntries(navigator: ShellNavigator) {
             ),
         )
     }
-    entry<ClosingRoute> { key ->
+    entry<ClosingRoute>(metadata = NavMotion.modal()) { key ->
         ClosingScreen(
             route = key,
             onBack = navigator::back,
@@ -90,7 +92,7 @@ fun EntryProviderScope<NavKey>.exchangesEntries(navigator: ShellNavigator) {
             onOpenExchanges = { navigator.showExchanges() },
         )
     }
-    entry<RateRoute> { key ->
+    entry<RateRoute>(metadata = NavMotion.modal()) { key ->
         RateScreen(
             route = key,
             onBack = navigator::back,
@@ -100,7 +102,7 @@ fun EntryProviderScope<NavKey>.exchangesEntries(navigator: ShellNavigator) {
             },
         )
     }
-    entry<ProposeRoute> { key ->
+    entry<ProposeRoute>(metadata = NavMotion.modal()) { key ->
         ProposeScreen(
             route = key,
             onBack = navigator::back,
@@ -109,7 +111,7 @@ fun EntryProviderScope<NavKey>.exchangesEntries(navigator: ShellNavigator) {
             onAlreadyProposed = { id -> navigator.replace(ExchangeThreadRoute(id)) },
         )
     }
-    entry<ProposalSentRoute> { key ->
+    entry<ProposalSentRoute>(metadata = NavMotion.completion()) { key ->
         ProposalSentScreen(
             route = key,
             onOpenExchange = {
