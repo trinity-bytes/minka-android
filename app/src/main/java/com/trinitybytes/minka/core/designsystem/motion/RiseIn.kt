@@ -18,9 +18,12 @@ fun Modifier.minkaRiseIn(distance: Dp = 8.dp): Modifier = composed {
     val progress = remember { Animatable(if (reduced) 1f else 0f) }
     val spec = minkaEffectsSpec<Float>(fast = false)
     LaunchedEffect(Unit) { if (progress.value < 1f) progress.animateTo(1f, spec) }
-    graphicsLayer {
-        val p = progress.value
-        alpha = p
-        translationY = (1f - p) * distance.toPx()
-    }
+    minkaRiseIn(distance) { progress.value }
+}
+
+/** Draw phase of a rise whose timeline is owned by the caller. */
+internal fun Modifier.minkaRiseIn(distance: Dp, progress: () -> Float): Modifier = graphicsLayer {
+    val p = progress()
+    alpha = p
+    translationY = (1f - p) * distance.toPx()
 }

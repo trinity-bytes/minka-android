@@ -3,6 +3,7 @@ package com.trinitybytes.minka.features.onboarding.presentation
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -45,7 +46,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -76,10 +76,11 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaSticker
 import com.trinitybytes.minka.core.designsystem.component.MinkaStickerTone
 import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
 import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
+import com.trinitybytes.minka.core.designsystem.motion.minkaRiseIn
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Figma 1.02–1.04. The access group on the last step leads to registration and sign-in. */
 @Composable
@@ -116,11 +117,8 @@ fun WelcomeContent(
     LaunchedEffect(uiState.step) {
         if (pagerState.currentPage != uiState.step) pagerState.animateScrollToPage(uiState.step)
     }
-    // The first screen's entrance plays once: a rotation or a return to the first page does not replay it.
     val reduced = LocalReducedMotion.current
-    var introSeen by rememberSaveable { mutableStateOf(false) }
-    val playIntro = remember { !introSeen && !reduced }
-    LaunchedEffect(Unit) { introSeen = true }
+    val intro = rememberWelcomeIntro(initialPage = uiState.step, reduced = reduced)
     val stepShown by rememberUpdatedState(onStepShown)
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { stepShown(it) }
@@ -151,7 +149,7 @@ fun WelcomeContent(
                 pageOffset = {
                     if (reduced) 0f else (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                 },
-                intro = playIntro && page == 0,
+                intro = intro.takeIf { page == 0 && !reduced },
                 onNext = onNext,
                 onCreateAccount = onCreateAccount,
                 onSignIn = onSignIn,
@@ -165,7 +163,7 @@ fun WelcomeContent(
 private fun WelcomePage(
     step: Int,
     pageOffset: () -> Float,
-    intro: Boolean,
+    intro: List<Animatable<Float, AnimationVector1D>>?,
     onNext: () -> Unit,
     onCreateAccount: () -> Unit,
     onSignIn: () -> Unit,
@@ -329,21 +327,37 @@ internal fun Modifier.overflowing(x: Dp, y: Dp, extraWidth: Dp, extraHeight: Dp)
     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x.roundToPx(), y.roundToPx()) }
 }
 
-/**
- * One-time entrance of the first screen: a fade and a 12 dp rise, each element [order] x the stagger later
- * (three elements, 40 ms apart). Draw-only; nothing when [play] is false.
- */
-private fun Modifier.introEntrance(play: Boolean, order: Int): Modifier = if (!play) this else composed {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        delay(order * MinkaMotion.StaggerMs.toLong())
-        progress.animateTo(1f, tween(MinkaMotion.EnterMs, easing = MinkaMotion.EaseOut))
+/** The pager can dispose its pages; the one-shot intro belongs to the screen, not page zero. */
+@Composable
+private fun rememberWelcomeIntro(initialPage: Int, reduced: Boolean): List<Animatable<Float, AnimationVector1D>>? {
+    var consumed by rememberSaveable { mutableStateOf(false) }
+    val progress = remember {
+        if (consumed || initialPage != 0 || reduced) null else List(3) { Animatable(0f) }
     }
-    Modifier.graphicsLayer {
-        alpha = progress.value
-        translationY = (1f - progress.value) * IntroRise.toPx()
+    LaunchedEffect(reduced) {
+        consumed = true
+        progress?.forEachIndexed { order, segment ->
+            launch {
+                if (reduced) {
+                    segment.snapTo(1f)
+                } else if (segment.value < 1f) {
+                    segment.animateTo(
+                        1f,
+                        tween(
+                            durationMillis = MinkaMotion.EnterMs,
+                            delayMillis = order * MinkaMotion.StaggerMs,
+                            easing = MinkaMotion.EaseOut,
+                        ),
+                    )
+                }
+            }
+        }
     }
+    return progress
 }
+
+private fun Modifier.introEntrance(intro: List<Animatable<Float, AnimationVector1D>>?, order: Int): Modifier =
+    if (intro == null) this else minkaRiseIn(IntroRise) { intro[order].value }
 
 private val IntroRise = 12.dp
 
