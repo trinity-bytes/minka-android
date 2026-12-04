@@ -140,9 +140,15 @@ class KtorExchangesRepository @Inject constructor(
             }
         }
 
+    // A flush owns its snapshot through the HTTP calls and writeback. No other queue writer may replace it.
+    private val pendingCloseLock = Mutex()
+
     /** A close the server recorded no longer waits on this device ("Reintentar" of 6.48 succeeded). */
-    private suspend fun forgetPendingClose(session: Session, id: String) {
-        val viewer = session.user.id
+    private suspend fun forgetPendingClose(session: Session, id: String) = pendingCloseLock.withLock {
+        forgetPendingCloseUnlocked(session.user.id, id)
+    }
+
+    private suspend fun forgetPendingCloseUnlocked(viewer: String, id: String) {
         val pending = safely { cache.pendingCloses(viewer) } ?: return
         if (pending.any { it.exchangeId == id }) {
             safely { cache.savePendingCloses(viewer, pending.filterNot { it.exchangeId == id }) }
@@ -157,6 +163,10 @@ class KtorExchangesRepository @Inject constructor(
         if (!ClosingTokens.verify(key, scanned.exchangeId, scanned.code, scanned.token)) {
             return Outcome.Failure(ExchangesError.WrongCode)
         }
+        return pendingCloseLock.withLock { enqueuePendingCloseUnlocked(viewer, scanned) }
+    }
+
+    private suspend fun enqueuePendingCloseUnlocked(viewer: String, scanned: ClosingCode): ExchangesOutcome<CloseResult> {
         val pending = safely { cache.pendingCloses(viewer) } ?: return Outcome.Failure(ExchangesError.Offline)
         val stored = safely {
             cache.savePendingCloses(
@@ -173,11 +183,12 @@ class KtorExchangesRepository @Inject constructor(
         return safely { cache.pendingCloses(session.user.id) }.orEmpty().map { it.toDomain() }
     }
 
-    /** The list and an open thread both flush: one flush at a time, so no attempt is counted twice. */
-    private val flushLock = Mutex()
-
-    override suspend fun syncPendingCloses(): List<PendingClose> = flushLock.withLock {
+    override suspend fun syncPendingCloses(): List<PendingClose> = pendingCloseLock.withLock {
         val session = sessions.session.first() ?: return@withLock emptyList()
+        syncPendingClosesUnlocked(session)
+    }
+
+    private suspend fun syncPendingClosesUnlocked(session: Session): List<PendingClose> {
         val viewer = session.user.id
         val pending = safely { cache.pendingCloses(viewer) }.orEmpty()
         val remaining = pending.mapNotNull { close ->
@@ -196,7 +207,7 @@ class KtorExchangesRepository @Inject constructor(
             }
         }
         safely { cache.savePendingCloses(viewer, remaining) }
-        remaining.map { it.toDomain() }
+        return remaining.map { it.toDomain() }
     }
 
     override suspend fun rate(id: String, rating: Rating): ExchangesOutcome<Exchange> {
