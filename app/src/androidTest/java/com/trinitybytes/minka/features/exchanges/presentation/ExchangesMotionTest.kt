@@ -6,6 +6,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -19,6 +23,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
+import com.trinitybytes.minka.features.exchanges.domain.DeliveryState
+import com.trinitybytes.minka.features.exchanges.domain.OutgoingMessage
 import com.trinitybytes.minka.features.exchanges.domain.ClosingCode
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
@@ -37,8 +43,10 @@ import com.trinitybytes.minka.features.exchanges.presentation.components.Stepper
 import com.trinitybytes.minka.features.exchanges.presentation.rating.RateActions
 import com.trinitybytes.minka.features.exchanges.presentation.rating.RateContent
 import com.trinitybytes.minka.features.exchanges.presentation.rating.RateUiState
+import com.trinitybytes.minka.features.exchanges.presentation.thread.BubbleEnterProgress
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ExchangeThreadContent
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ThreadActions
+import com.trinitybytes.minka.features.exchanges.presentation.thread.chatTimeline
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,7 +68,7 @@ class ExchangesMotionTest {
     private fun setContent(reduced: Boolean, content: @Composable () -> Unit) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            CompositionLocalProvider(LocalReducedMotion provides reduced) { MinkaTheme { content() } }
+            MinkaTheme { CompositionLocalProvider(LocalReducedMotion provides reduced) { content() } }
         }
     }
 
@@ -82,6 +90,44 @@ class ExchangesMotionTest {
         compose.onNodeWithContentDescription("Lucía, 10:20: Hola, ¿sigue la bici?").assertIsDisplayed()
     }
 
+    @Test fun anOutgoingBubbleKeepsEnteringWhenTheServerConfirmsIt() {
+        val outgoing = OutgoingMessage("local-1", "Confirmo", DeliveryState.SENDING)
+        val confirmed = second.copy(id = "server-1", author = ExchangeRole.OWNER, text = outgoing.text)
+        val exchange = exchange("ex", ExchangeStatus.COORDINATING)
+        var state by mutableStateOf(thread(listOf(first)))
+        setContent(reduced = false) {
+            ExchangeThreadContent(state, ThreadActions(), SnackbarHostState(), SampleZone)
+        }
+        compose.mainClock.advanceTimeByFrame()
+        val history = hasContentDescription("Lucía, 10:20: Hola, ¿sigue la bici?")
+        check(progress(history) == 1f)
+
+        state = threadState(exchange, listOf(first), outgoing = listOf(outgoing))
+        compose.mainClock.advanceTimeBy(64)
+        val pending = progress(hasText(outgoing.text))
+        check(pending > 0f && pending < 1f) { "Pending progress: $pending" }
+
+        state = threadState(exchange, listOf(first, confirmed), readAt = confirmed.sentAt).copy(
+            timeline = chatTimeline(
+                listOf(first, confirmed), emptyList(), exchange.viewerRole, confirmed.sentAt, SampleZone,
+                localIdsByMessageId = mapOf(confirmed.id to outgoing.localId),
+            ),
+        )
+        compose.mainClock.advanceTimeByFrame()
+        val sent = hasContentDescription("Tú, 10:25: Confirmo")
+        val afterConfirmation = progress(sent)
+        check(afterConfirmation >= pending && afterConfirmation < 1f) {
+            "Enter must continue, not snap or restart: $pending -> $afterConfirmation"
+        }
+        compose.mainClock.advanceTimeBy(200)
+        check(progress(sent) == 1f)
+        check(progress(history) == 1f)
+    }
+
+    private fun progress(bubble: SemanticsMatcher): Float =
+        compose.onNode(SemanticsMatcher.keyIsDefined(BubbleEnterProgress) and hasAnyDescendant(bubble), useUnmergedTree = true)
+            .fetchSemanticsNode().config[BubbleEnterProgress]
+
     @Test fun aNewMessageIsThereAtOnceWhenMotionIsReduced() {
         var messages by mutableStateOf(listOf<Message>(first))
         setContent(reduced = true) {
@@ -92,6 +138,7 @@ class ExchangesMotionTest {
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithContentDescription(secondDescription).assertIsDisplayed()
+        check(progress(hasContentDescription(secondDescription)) == 1f)
     }
 
     @Test fun aProposedMeetingBecomesThePinnedOneAfterItsTransition() {

@@ -1,12 +1,10 @@
-package com.trinitybytes.minka.features.items.presentation.component
+package com.trinitybytes.minka.core.designsystem.motion
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
-import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
 
 /** Cross-fade between loading, content, empty and error. Fast, opacity only (no size change), snaps when reduced. */
 @Composable

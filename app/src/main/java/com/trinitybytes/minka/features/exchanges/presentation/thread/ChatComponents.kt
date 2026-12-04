@@ -1,8 +1,6 @@
 package com.trinitybytes.minka.features.exchanges.presentation.thread
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,30 +37,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.component.MinkaBadge
-import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
-import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
 import com.trinitybytes.minka.core.designsystem.motion.minkaEffectsSpec
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
@@ -129,7 +127,7 @@ fun TextBubble(
     counterpart: String,
     zone: ZoneId,
     modifier: Modifier = Modifier,
-    enter: Boolean = false,
+    enterProgress: State<Float>? = null,
 ) {
     val time = clockText(message.sentAt, zone)
     val description = if (mine) {
@@ -137,7 +135,7 @@ fun TextBubble(
     } else {
         stringResource(R.string.thread_message_theirs, counterpart, time, message.text)
     }
-    BubbleFrame(mine, modifier, enter) {
+    BubbleFrame(mine, modifier, enterProgress) {
         BubbleBody(
             text = message.text,
             time = time,
@@ -157,13 +155,13 @@ fun OutgoingBubble(
     onRetry: (String) -> Unit,
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
-    enter: Boolean = false,
+    enterProgress: State<Float>? = null,
 ) {
     val failed = message.state == DeliveryState.FAILED
     val scheme = MaterialTheme.colorScheme
     var options by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        BubbleFrame(mine = true, enter = enter) {
+        BubbleFrame(mine = true, enterProgress = enterProgress) {
             Box {
                 Surface(
                     onClick = { options = true },
@@ -240,42 +238,36 @@ private fun MetaLine(icon: ImageVector, text: String, tint: Color, modifier: Mod
 }
 
 @Composable
-private fun BubbleFrame(mine: Boolean, modifier: Modifier = Modifier, enter: Boolean = false, content: @Composable () -> Unit) {
+private fun BubbleFrame(mine: Boolean, modifier: Modifier = Modifier, enterProgress: State<Float>? = null, content: @Composable () -> Unit) {
+    val anchorRight = mine == (LocalLayoutDirection.current == LayoutDirection.Ltr)
     Box(modifier.fillMaxWidth().padding(horizontal = MinkaSpacing.s16)) {
         Box(
             Modifier
                 .align(if (mine) Alignment.CenterEnd else Alignment.CenterStart)
                 .widthIn(max = BubbleMaxWidth)
-                .bubbleEnter(enter, mine),
+                .bubbleEnter(enterProgress, anchorRight),
         ) {
             content()
         }
     }
 }
 
-/**
- * The newest message arrives from its sender's side: it fades in, rises 8 dp and scales up from 0.96 around the
- * bottom corner nearest its sender (end for mine, start for theirs). It is draw-only and runs once, when
- * [enabled] on arrival; scrolled-in history and reduced motion draw settled. Text stays still: no overshoot.
- */
-private fun Modifier.bubbleEnter(enabled: Boolean, mine: Boolean): Modifier = composed {
-    val play = enabled && !LocalReducedMotion.current
-    val progress = remember { Animatable(if (play) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (progress.value < 1f) progress.animateTo(1f, tween(BubbleEnterMs, easing = MinkaMotion.EaseOut))
-    }
-    graphicsLayer {
+internal val BubbleEnterProgress = SemanticsPropertyKey<Float>("BubbleEnterProgress")
+
+/** Draw the enter around the sender's bottom corner without changing the row's measured size. */
+private fun Modifier.bubbleEnter(progress: State<Float>?, anchorRight: Boolean): Modifier {
+    val semantics = semantics { this[BubbleEnterProgress] = progress?.value ?: 1f }
+    if (progress == null) return semantics
+    return semantics.graphicsLayer {
         val p = progress.value
         alpha = p
         translationY = (1f - p) * BubbleRise.toPx()
         scaleX = BubbleStartScale + (1f - BubbleStartScale) * p
         scaleY = scaleX
-        transformOrigin = TransformOrigin(if (mine) 1f else 0f, 1f)
+        transformOrigin = TransformOrigin(if (anchorRight) 1f else 0f, 1f)
     }
 }
 
-/** A thread is read all day: the enter stays well under the 220 ms of a screen. */
-private const val BubbleEnterMs = 150
 private const val BubbleStartScale = 0.96f
 private val BubbleRise = 8.dp
 

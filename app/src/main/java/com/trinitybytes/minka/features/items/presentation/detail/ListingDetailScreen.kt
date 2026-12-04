@@ -53,7 +53,7 @@ import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.features.items.domain.Listing
-import com.trinitybytes.minka.features.items.presentation.component.StateCrossfade
+import com.trinitybytes.minka.core.designsystem.motion.StateCrossfade
 import java.time.Instant
 import kotlinx.coroutines.launch
 

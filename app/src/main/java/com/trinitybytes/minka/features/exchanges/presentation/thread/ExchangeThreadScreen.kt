@@ -2,6 +2,8 @@ package com.trinitybytes.minka.features.exchanges.presentation.thread
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -49,12 +51,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -84,6 +88,7 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaOfflineScreen
 import com.trinitybytes.minka.core.designsystem.component.MinkaSnackbarHost
 import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
 import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
 import com.trinitybytes.minka.core.designsystem.motion.minkaEffectsSpec
 import com.trinitybytes.minka.core.designsystem.motion.minkaSpatialSpec
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
@@ -104,6 +109,7 @@ import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.presentation.component.ListingPhoto
 import com.trinitybytes.minka.navigation.ExchangesRequest
 import com.trinitybytes.minka.navigation.LocalExchangesRequest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -521,15 +527,29 @@ private fun ChatList(state: ThreadUiState, exchange: Exchange, actions: ThreadAc
     val items = state.timeline.asReversed()
     val newestKey = items.firstOrNull()?.key
     val reduced = LocalReducedMotion.current
+    val newestBubbleKey = items.firstOrNull { it.isBubble }?.key
+    val seen = remember { mutableSetOf<String>() }
+    val enter = remember(newestBubbleKey, reduced) {
+        // Decide outside the lazy row: prefetch, disposal and confirmation must not consume or restart it.
+        if (!reduced && newestBubbleKey != null && newestBubbleKey !in seen &&
+            listState.firstVisibleItemIndex <= 1 && listState.layoutInfo.visibleItemsInfo.isNotEmpty()
+        ) Animatable(0f) else null
+    }
+    SideEffect { items.filter { it.isBubble }.mapTo(seen) { it.key } }
+    LaunchedEffect(enter) {
+        if (enter != null) {
+            // Keep the reversed list pinned for the insertion. Otherwise the retained-key anchor starts
+            // the new row below the viewport and its short enter runs during the scroll back to it.
+            listState.requestScrollToItem(0)
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.key == newestBubbleKey } }.first { it }
+            enter.animateTo(1f, tween(150, easing = MinkaMotion.EaseOut))
+        }
+    }
     LaunchedEffect(newestKey) {
-        if (listState.firstVisibleItemIndex <= 1) {
+        if (enter == null && listState.firstVisibleItemIndex <= 1) {
             if (reduced) listState.scrollToItem(0) else listState.animateScrollToItem(0)
         }
     }
-    // Only a message that arrives while the thread is open enters; the history drawn on opening, and anything
-    // scrolled back into view, is already settled. A sent message keeps its enter when the server confirms it.
-    val openedAt = remember { newestKey }
-    val entered = remember { mutableSetOf<String>() }
     val placement = minkaSpatialSpec<IntOffset>(fast = true)
     val dayFade = minkaEffectsSpec<Float>()
     val showsEmpty = state.canCompose && items.none { it is ChatItem.Text || it is ChatItem.Outgoing }
@@ -548,15 +568,9 @@ private fun ChatList(state: ThreadUiState, exchange: Exchange, actions: ThreadAc
             if (endedWithListingsNote(exchange)) {
                 item(key = "listings-note", contentType = "note") { ListingsNote(exchange) }
             }
-            items(items, key = { it.key }, contentType = { it::class.simpleName }) { item ->
-                // Own sent messages enter as Outgoing; their confirmed copy (mine, same text) only slides into place.
-                val enter = remember(item.key) {
-                    item.key == newestKey && newestKey != openedAt &&
-                        (item is ChatItem.Outgoing || (item is ChatItem.Text && !item.mine)) &&
-                        entered.add(item.key)
-                }
-                // Bubbles enter by their own rise (above); the day pill that comes with a day's first message has no
-                // enter of its own, so it fades in with the placement instead of appearing out of nowhere.
+            items(items, key = { it.key }, contentType = { if (it.isBubble) "bubble" else it::class.simpleName }) { item ->
+                val progress = if (item.key == newestBubbleKey) enter?.asState() else null
+                // A bubble's own layer handles the fade and rise together; lazy placement moves the other rows.
                 val motion = Modifier.animateItem(
                     fadeInSpec = if (item is ChatItem.Day) dayFade else null,
                     placementSpec = placement,
@@ -564,11 +578,11 @@ private fun ChatList(state: ThreadUiState, exchange: Exchange, actions: ThreadAc
                 )
                 when (item) {
                     is ChatItem.Day -> CenterPill(dayText(item.day, today))
-                    is ChatItem.Text -> TextBubble(item.message, item.mine, name, zone, motion, enter)
+                    is ChatItem.Text -> TextBubble(item.message, item.mine, name, zone, motion, progress)
                     is ChatItem.System -> SystemNotice(item.message, exchange)
                     ChatItem.Read -> ReadMarker()
                     is ChatItem.Outgoing ->
-                        OutgoingBubble(item.message, actions.onRetrySend, actions.onDeleteFailed, motion, enter)
+                        OutgoingBubble(item.message, actions.onRetrySend, actions.onDeleteFailed, motion, progress)
                 }
             }
             if (showsEmpty && !pending) {
@@ -594,6 +608,8 @@ private fun ChatList(state: ThreadUiState, exchange: Exchange, actions: ThreadAc
         IncomingAnnouncement(items, name)
     }
 }
+
+private val ChatItem.isBubble: Boolean get() = this is ChatItem.Text || this is ChatItem.Outgoing
 
 /** A polite live region with the counterpart's newest message, so TalkBack reads what arrives (7.01). */
 @Composable

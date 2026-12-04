@@ -68,7 +68,7 @@ import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.items.domain.Category
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.presentation.component.ListingCard
-import com.trinitybytes.minka.features.items.presentation.component.StateCrossfade
+import com.trinitybytes.minka.core.designsystem.motion.StateCrossfade
 import com.trinitybytes.minka.features.items.presentation.component.ItemCategories
 import com.trinitybytes.minka.features.items.presentation.component.labelRes
 import com.trinitybytes.minka.navigation.LocalShellExpanded

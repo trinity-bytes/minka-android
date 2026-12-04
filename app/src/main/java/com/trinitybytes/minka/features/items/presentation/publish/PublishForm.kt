@@ -46,7 +46,7 @@ import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.Condition
 import com.trinitybytes.minka.features.items.domain.DraftError
 import com.trinitybytes.minka.features.items.domain.ListingDraft
-import com.trinitybytes.minka.features.items.presentation.component.StateCrossfade
+import com.trinitybytes.minka.core.designsystem.motion.StateCrossfade
 import com.trinitybytes.minka.features.items.presentation.component.labelRes
 
 /** The wavy progress and "Paso N de 3 · …" label that open every page of the form (Figma 5.01–5.08). */

@@ -30,7 +30,7 @@ import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.Category
 import com.trinitybytes.minka.features.items.domain.Listing
-import com.trinitybytes.minka.features.items.presentation.component.StateCrossfade
+import com.trinitybytes.minka.core.designsystem.motion.StateCrossfade
 import com.trinitybytes.minka.navigation.LocalOpenListingId
 import com.trinitybytes.minka.navigation.LocalShellExpanded
 import com.trinitybytes.minka.navigation.LocalSearchFocusRequest
