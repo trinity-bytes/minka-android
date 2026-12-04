@@ -1,5 +1,7 @@
 package com.trinitybytes.minka.features.exchanges.presentation.rating
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,11 +30,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,6 +63,9 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaSnackbarHost
 import com.trinitybytes.minka.core.designsystem.component.MinkaTextField
 import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBar
 import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.minkaEffectsSpec
+import com.trinitybytes.minka.core.designsystem.motion.minkaSpatialSpec
 import com.trinitybytes.minka.core.designsystem.component.formColumnWidth
 import com.trinitybytes.minka.core.designsystem.component.initialsOf
 import com.trinitybytes.minka.core.designsystem.component.isExpandedWindow
@@ -70,6 +77,7 @@ import com.trinitybytes.minka.features.exchanges.presentation.components.FormPan
 import com.trinitybytes.minka.features.exchanges.presentation.components.firstName
 import com.trinitybytes.minka.features.exchanges.presentation.components.shortDate
 import com.trinitybytes.minka.features.exchanges.presentation.components.tradeTitle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.ZoneId
@@ -267,14 +275,55 @@ private fun StarPicker(stars: Int, onStars: (Int) -> Unit) {
                     .semantics { contentDescription = description },
                 contentAlignment = Alignment.Center,
             ) {
-                val filled = value <= stars
-                Icon(
-                    if (filled) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                    contentDescription = null,
-                    modifier = Modifier.size(40.dp),
-                    tint = if (filled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
-                )
+                Star(value = value, stars = stars)
             }
         }
     }
 }
+
+/**
+ * One star. When the rating changes, the stars up to the selection pop in turn (30 ms apart, the selected one
+ * biggest) and fill with a cross-fade: feedback that the tap registered. The first draw is settled; reduced
+ * motion snaps.
+ */
+@Composable
+private fun Star(value: Int, stars: Int) {
+    val reduced = LocalReducedMotion.current
+    val scale = remember { Animatable(1f) }
+    val spec = minkaSpatialSpec<Float>(fast = true)
+    val first = remember { booleanArrayOf(true) }
+    LaunchedEffect(stars) {
+        if (first[0]) {
+            first[0] = false
+            return@LaunchedEffect
+        }
+        if (reduced || value > stars) {
+            scale.animateTo(1f, spec)
+            return@LaunchedEffect
+        }
+        delay(StarStaggerMs * (value - 1))
+        scale.animateTo(if (value == stars) SelectedPop else NeighborPop, spec)
+        scale.animateTo(1f, spec)
+    }
+    val filled = value <= stars
+    Crossfade(
+        targetState = filled,
+        modifier = Modifier.graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        },
+        animationSpec = minkaEffectsSpec(),
+        label = "star",
+    ) { isFilled ->
+        Icon(
+            if (isFilled) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+            contentDescription = null,
+            modifier = Modifier.size(40.dp),
+            tint = if (isFilled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
+        )
+    }
+}
+
+private const val StarStaggerMs = 30L
+private const val SelectedPop = 1.15f
+private const val NeighborPop = 1.08f
