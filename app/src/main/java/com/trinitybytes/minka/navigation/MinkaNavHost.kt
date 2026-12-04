@@ -3,6 +3,9 @@ package com.trinitybytes.minka.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -96,6 +99,7 @@ data class PublishRoute(val draftId: String? = null) : NavKey
 @Composable
 fun MinkaNavHost(launch: SplashUiState) {
     val stack = rememberNavBackStack(SplashRoute)
+    var openListing by rememberSaveable(stateSaver = OpenListingEventSaver) { mutableStateOf<OpenListingEvent?>(null) }
     // Push and pop for the auth and setup flows; screens that ask for it (Welcome, Verify, Todo listo, Inicio,
     // Publicar) override the relation through their entry metadata.
     val transitions = rememberNavTransitions<NavKey>()
@@ -135,6 +139,11 @@ fun MinkaNavHost(launch: SplashUiState) {
                     if (stack.lastOrNull() !is PublishRoute) pushOnce(stack, PublishRoute(draftId))
                 },
                 onClose = { popIf(stack) { it is PublishRoute } },
+                onViewListing = { listingId ->
+                    openListing = OpenListingEvent((openListing?.id ?: 0) + 1, listingId)
+                    popIf(stack) { it is PublishRoute }
+                },
+                openListing = openListing,
             )
         },
     )
@@ -217,19 +226,26 @@ private fun EntryProviderScope<NavKey>.shellEntries(
     onPublish: () -> Unit,
     onResumeDraft: (String) -> Unit,
     onClose: () -> Unit,
+    onViewListing: (String) -> Unit,
+    openListing: OpenListingEvent?,
 ) {
     entry<HomeRoute>(metadata = NavMotion.completion()) {
         val badge = hiltViewModel<ExchangesBadgeViewModel>()
         val count by badge.count.collectAsStateWithLifecycle()
-        MinkaShell(onPublish = onPublish, onResumeDraft = onResumeDraft, exchangesBadge = count)
+        MinkaShell(
+            onPublish = onPublish,
+            onResumeDraft = onResumeDraft,
+            exchangesBadge = count,
+            openListing = openListing,
+        )
     }
-    publishEntries(onClose)
+    publishEntries(onClose, onViewListing)
 }
 
-private fun EntryProviderScope<NavKey>.publishEntries(onClose: () -> Unit) {
-    // There is no listing detail yet, so "Ver publicación" leaves the flow like the close icon does.
+/** "Ver publicación" (5.10) closes Publicar and opens the new listing's detail in the shell. */
+private fun EntryProviderScope<NavKey>.publishEntries(onClose: () -> Unit, onViewListing: (String) -> Unit) {
     entry<PublishRoute>(metadata = NavMotion.modal()) { key ->
-        PublishScreen(route = key, onClose = onClose, onViewListing = { onClose() })
+        PublishScreen(route = key, onClose = onClose, onViewListing = onViewListing)
     }
 }
 

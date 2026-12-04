@@ -28,6 +28,7 @@ import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneSt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -160,6 +161,7 @@ fun MinkaShell(
     tabEntries: (EntryProviderScope<NavKey>.(ShellNavigator) -> Unit)? = null,
     onResumeDraft: (String) -> Unit = {},
     exchangesBadge: Int = 0,
+    openListing: OpenListingEvent? = null,
 ) {
     var selected by rememberSaveable { mutableStateOf(Tab.Home) }
     var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
@@ -206,6 +208,15 @@ fun MinkaShell(
                 exchangesRequest = ExchangesRequestEvent((exchangesRequest?.id ?: 0) + 1, request)
             }
             selected = Tab.Exchanges
+        }
+    }
+    // Each "Ver publicación" request opens the listing above the current tab once, also after recreation.
+    var handledOpenListing by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(openListing?.id) {
+        val request = openListing ?: return@LaunchedEffect
+        if (request.id > handledOpenListing) {
+            handledOpenListing = request.id
+            navigator.open(ListingDetailRoute(request.listingId))
         }
     }
     val provider = entryProvider<NavKey> {

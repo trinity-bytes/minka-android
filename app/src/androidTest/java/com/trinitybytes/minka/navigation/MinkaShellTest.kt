@@ -24,6 +24,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.presentation.ExchangeThreadRoute
 import com.trinitybytes.minka.features.exchanges.presentation.exchangesListPane
+import com.trinitybytes.minka.features.items.presentation.detail.ListingDetailRoute
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -112,6 +113,23 @@ class MinkaShellTest {
         Espresso.pressBack()
         compose.onNodeWithText("Intercambios screen").assertIsDisplayed()
         compose.onNode(hasText("Intercambios") and hasClickAction()).assertIsSelected()
+    }
+
+    @Test fun verPublicacionOpensTheListingDetailOnceAboveTheCurrentTab() {
+        val restoration = StateRestorationTester(compose)
+        val listingStandIns: EntryProviderScope<NavKey>.(ShellNavigator) -> Unit = { navigator ->
+            standIns(navigator)
+            entry<ListingDetailRoute> { key -> Text("Detalle de ${key.listingId}") }
+        }
+        restoration.setContent {
+            MinkaTheme { MinkaShell(tabEntries = listingStandIns, openListing = OpenListingEvent(1, "l42")) }
+        }
+        compose.onNodeWithText("Detalle de l42").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithText("Inicio screen").assertIsDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Inicio screen").assertIsDisplayed()
+        compose.onNodeWithText("Detalle de l42").assertDoesNotExist()
     }
 
     @Test fun selectedTabSurvivesStateRestoration() {
