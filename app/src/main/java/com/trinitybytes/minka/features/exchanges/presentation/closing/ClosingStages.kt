@@ -1,5 +1,8 @@
 package com.trinitybytes.minka.features.exchanges.presentation.closing
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -53,6 +57,8 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaButtonSize
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonStyle
 import com.trinitybytes.minka.core.designsystem.component.MinkaCodeInput
 import com.trinitybytes.minka.core.designsystem.component.MinkaLoadingIndicator
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
 import com.trinitybytes.minka.core.designsystem.theme.MinkaElevation
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
@@ -101,6 +107,15 @@ internal fun ShowCode(state: ClosingUiState, name: String, actions: ClosingActio
         Body(stringResource(R.string.closing_show_body, name), center = true)
         Spacer(Modifier.size(MinkaSpacing.s32))
         val code = state.code
+        // The code is revealed once, when it arrives while the page is open (fade and scale from 0.96).
+        // A code already there when the page opens rides on the page's own fade-through.
+        val reveal = rememberRevealProgress(ready = code != null)
+        val revealed = Modifier.graphicsLayer {
+            val p = reveal.value
+            alpha = p
+            scaleX = RevealStartScale + (1f - RevealStartScale) * p
+            scaleY = scaleX
+        }
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             color = MinkaTheme.colors.raised,
@@ -136,17 +151,37 @@ internal fun ShowCode(state: ClosingUiState, name: String, actions: ClosingActio
                             code.payload,
                             stringResource(R.string.closing_qr_description),
                             MaterialTheme.colorScheme.onSurface,
-                            Modifier.size(QrSize),
+                            Modifier.size(QrSize).then(revealed),
                         )
                     }
                 }
-                Text(code?.code ?: ClosingCodes.EXAMPLE, style = CodeStyle, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    code?.code ?: ClosingCodes.EXAMPLE,
+                    modifier = if (code != null) revealed else Modifier,
+                    style = CodeStyle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
         }
     }
 }
 
 private val QrSize = 200.dp
+private const val RevealStartScale = 0.96f
+
+/**
+ * 0 -> 1 once when [ready] turns true while composed; already 1 when it starts ready or motion is reduced.
+ * Read it inside `graphicsLayer`, so the reveal never recomposes or relayouts.
+ */
+@Composable
+private fun rememberRevealProgress(ready: Boolean): Animatable<Float, AnimationVector1D> {
+    val reduced = LocalReducedMotion.current
+    val progress = remember { Animatable(if (ready || reduced) 1f else 0f) }
+    LaunchedEffect(ready) {
+        if (ready && progress.value < 1f) progress.animateTo(1f, tween(MinkaMotion.EnterMs, easing = MinkaMotion.EaseOut))
+    }
+    return progress
+}
 
 /** The page under the system scanner (6.41): it opens by itself, and comes back here when closed. */
 @Composable

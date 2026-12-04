@@ -1,11 +1,16 @@
 package com.trinitybytes.minka.features.exchanges.presentation.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -16,8 +21,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -27,6 +37,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.trinitybytes.minka.R
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
+import com.trinitybytes.minka.core.designsystem.motion.minkaSpatialSpec
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 
 /** From 150 % text the four labels no longer fit their columns: the stepper becomes one line (E3). */
@@ -69,6 +82,7 @@ fun ExchangeStepper(state: StepperState, modifier: Modifier = Modifier, compact:
                 done = done,
                 current = current,
                 leadingLine = step.ordinal > 0,
+                leadingDelayMs = FillMs,
                 leadingFilled = state.allDone || step.ordinal <= state.current.ordinal,
                 trailingLine = step.ordinal < steps.lastIndex,
                 trailingFilled = done,
@@ -85,6 +99,7 @@ private fun StepColumn(
     current: Boolean,
     leadingLine: Boolean,
     leadingFilled: Boolean,
+    leadingDelayMs: Int,
     trailingLine: Boolean,
     trailingFilled: Boolean,
     modifier: Modifier,
@@ -99,7 +114,7 @@ private fun StepColumn(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s4),
         ) {
-            Connector(visible = leadingLine, filled = leadingFilled, modifier = Modifier.weight(1f))
+            Connector(visible = leadingLine, filled = leadingFilled, modifier = Modifier.weight(1f), delayMs = leadingDelayMs)
             Indicator(done = done, current = current)
             Connector(visible = trailingLine, filled = trailingFilled, modifier = Modifier.weight(1f))
         }
@@ -115,27 +130,77 @@ private fun StepColumn(
     }
 }
 
+/**
+ * A connector between two indicators. The fill grows from the start (scaleX in a graphicsLayer, no relayout)
+ * only when [filled] flips while composed, so the first draw is already settled. [delayMs] lets the line of the
+ * next step continue where the previous one ended.
+ */
 @Composable
-private fun Connector(visible: Boolean, filled: Boolean, modifier: Modifier) {
-    val color = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-    Box(modifier.height(2.dp).then(if (visible) Modifier.background(color) else Modifier))
+private fun Connector(visible: Boolean, filled: Boolean, modifier: Modifier, delayMs: Int = 0) {
+    val reduced = LocalReducedMotion.current
+    val fill by animateFloatAsState(
+        targetValue = if (filled) 1f else 0f,
+        animationSpec = if (reduced) snap() else tween(FillMs, delayMillis = delayMs, easing = MinkaMotion.EaseOut),
+        label = "connector",
+    )
+    Box(
+        modifier
+            .height(2.dp)
+            .then(if (visible) Modifier.background(MaterialTheme.colorScheme.outlineVariant) else Modifier),
+    ) {
+        if (visible) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = fill
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+    }
 }
 
 @Composable
 private fun Indicator(done: Boolean, current: Boolean) {
     val primary = MaterialTheme.colorScheme.primary
+    // The check pops only when this step advances while composed, never on the first draw.
+    val wasPending = remember { booleanArrayOf(!done) }
+    if (!done) wasPending[0] = true
     when {
-        done -> Box(Modifier.size(16.dp).background(primary, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(
-                Icons.Rounded.Check,
-                contentDescription = null,
-                modifier = Modifier.size(12.dp),
-                tint = MaterialTheme.colorScheme.onPrimary,
-            )
-        }
+        done -> DoneIndicator(pop = wasPending[0])
         current -> Box(Modifier.size(16.dp).border(2.dp, primary, CircleShape), contentAlignment = Alignment.Center) {
             Box(Modifier.size(6.dp).background(primary, CircleShape))
         }
         else -> Box(Modifier.size(16.dp).border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
     }
 }
+
+@Composable
+private fun DoneIndicator(pop: Boolean) {
+    val animate = pop && !LocalReducedMotion.current
+    val scale = remember { Animatable(if (animate) CheckStartScale else 1f) }
+    val spec = minkaSpatialSpec<Float>(fast = true)
+    LaunchedEffect(Unit) { if (scale.value < 1f) scale.animateTo(1f, spec) }
+    Box(
+        Modifier
+            .size(16.dp)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
+            .background(MaterialTheme.colorScheme.primary, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Rounded.Check,
+            contentDescription = null,
+            modifier = Modifier.size(12.dp),
+            tint = MaterialTheme.colorScheme.onPrimary,
+        )
+    }
+}
+
+private const val FillMs = 110
+private const val CheckStartScale = 0.6f
