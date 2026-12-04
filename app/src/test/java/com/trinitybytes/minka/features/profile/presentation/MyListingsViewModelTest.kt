@@ -175,6 +175,35 @@ class MyListingsViewModelTest {
         assertEquals(2, model.state.value.active.size)
     }
 
+    @Test fun `a failed active tab is reported on its own tab and retries`() = runTest(dispatcher) {
+        seed()
+        repository.listingFailures[ListingStatus.ACTIVE] = ItemsError.NotFound
+        val model = viewModel()
+        advanceUntilIdle()
+        assertTrue(model.state.value.error)
+        assertTrue(model.state.value.active.isEmpty())
+        model.selectFilter(MyListingsFilter.DRAFTS)
+        assertFalse(model.state.value.error)
+        assertEquals(listOf("d"), model.state.value.drafts.map { it.id })
+        model.selectFilter(MyListingsFilter.ACTIVE)
+        repository.listingFailures.clear()
+        model.refresh()
+        advanceUntilIdle()
+        assertFalse(model.state.value.error)
+        assertEquals(listOf("a", "b"), model.state.value.active.map { it.id })
+    }
+
+    @Test fun `a failed refresh preserves even a successfully loaded empty tab`() = runTest(dispatcher) {
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.failure = ItemsError.Offline
+        model.refresh()
+        advanceUntilIdle()
+        assertFalse(model.state.value.error)
+        assertTrue(model.state.value.offline)
+        assertTrue(model.state.value.active.isEmpty())
+    }
+
     @Test fun `cached listings stay visible and flag the offline state`() = runTest(dispatcher) {
         seed()
         repository.fromCache = true
