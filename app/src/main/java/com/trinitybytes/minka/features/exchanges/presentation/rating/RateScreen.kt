@@ -31,6 +31,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -291,13 +292,16 @@ private fun Star(value: Int, stars: Int) {
     val reduced = LocalReducedMotion.current
     val scale = remember { Animatable(1f) }
     val spec = minkaSpatialSpec<Float>(fast = true)
-    val first = remember { booleanArrayOf(true) }
-    LaunchedEffect(stars) {
-        if (first[0]) {
-            first[0] = false
+    val previous = remember { mutableIntStateOf(stars) }
+    LaunchedEffect(stars, reduced) {
+        val ratingChanged = previous.intValue != stars
+        previous.intValue = stars
+        if (reduced) {
+            scale.snapTo(1f)
             return@LaunchedEffect
         }
-        if (reduced || value > stars) {
+        if (!ratingChanged) return@LaunchedEffect
+        if (value > stars) {
             scale.animateTo(1f, spec)
             return@LaunchedEffect
         }
