@@ -18,10 +18,10 @@ Branch: `feat/motion` (from `develop` c9c9b35). Delivery: `ask-on-risk`; work-un
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
 | T1 | S2, S6 | delegated (context backstop; others depend on it) | done; unit green; core connected 45/0 | 859445b |
-| T2 | S3, S6 | delegated, parallel worktree `motion-nav` | running | |
-| T3 | S4, S6 | delegated, parallel worktree `motion-exchanges` | running | |
-| T4 | S5, S6 | delegated, parallel worktree `motion-items` | running | |
-| T5 | S7 | parent seam check, emulator recordings, review-animations pass | pending | |
+| T2 | S3, S6 | delegated, parallel worktree `motion-nav` | done | 01c4711 |
+| T3 | S4, S6 | delegated, parallel worktree `motion-exchanges` | done; Eco icon restored by parent | aae7ed6, b04fdd1 |
+| T4 | S5, S6 | delegated, parallel worktree `motion-items` | done | 260794e |
+| T5 | S7 | parent seam check, emulator recordings, review-animations pass | seam green (573 unit, 235 connected); visual review running | |
 
 ## Log
 
@@ -29,3 +29,4 @@ Branch: `feat/motion` (from `develop` c9c9b35). Delivery: `ask-on-risk`; work-un
 - **L2 (2026-12-04, user):** "si, ademas no te quedes solo con 'imolementar animaciones'  asegurate de que esten bien imoemmentsdas, que tengan sentido y se vean profesionales. asi como las transiciones entre pantallas. y si terminas todo eso vuelve a realizar oasadas de revision al codifo del proyecto"
 - **L3 — Plan.** Audit found almost no motion today and one wrong transition (tab switch plays push). Parent adjustments to the audit: buttons keep M3 Expressive press instead of a custom scale; shared-element scaffolding lives in the motion system so navigation (U2) and items (U4) don't edit the same files. Garden pages fetched for principles (audit "Garden references"). U1 first, then U2–U4 in parallel worktrees.
 - **L4 — T1 committed** (859445b). Motion package `core/designsystem/motion/` (MinkaMotion tokens, minkaSpatialSpec/minkaEffectsSpec returning snap when reduced, LocalReducedMotion from ANIMATOR_DURATION_SCALE via ContentObserver, fadeThrough, minkaPressScale, minkaRiseIn, MinkaBone, MinkaSharedScope/LocalMinkaSharedScope/minkaSharedPhoto, tabularNumerals). MinkaButton uses `ButtonDefaults.shapes()`; nav badge pop + vertical number cross-fade; PublishResultPages badge fixed; three Bones replaced. Core connected 45/0 (19 new). Left to T4: PagerDots, FiltersButton count. T2–T4 launched in parallel worktrees off 859445b; full connected suite at the seam (MinkaButton change touches every screen).
+- **L5 — T2–T4 merged** into `feat/motion` (0fc3f2e, 8047085, c0d75f6). T2: tweens (220 ms EaseOut) instead of the expressive spring for full-screen travel (spring overshoot shows a gap); `hold` fade instead of the internal KeepUntilTransitionsFinished; tab-switch flag computed in composition (verify on device); pane fades can't read LocalReducedMotion (rely on system scale 0). T3: newest-bubble-only enter, stepper fill + check pop on advance only, meeting slot AnimatedContent, closing fade-through + one-time reveal + success pop, star pop stagger 30 ms; it had swapped the Figma Eco icon for Check on the success disc — parent restored Eco (b04fdd1). T4: local `StateCrossfade` in items (follow-up: move to motion package), publish page swap under a fixed progress bar, welcome parallax + one-time entrance. Seam: `assembleDebug testDebugUnitTest compileDebugAndroidTestKotlin` 573/0/0; full `connectedDebugAndroidTest` 235/0. Worktrees removed. Visual review on the emulator (recordings + frames, reduced motion, 200 % font) running.
