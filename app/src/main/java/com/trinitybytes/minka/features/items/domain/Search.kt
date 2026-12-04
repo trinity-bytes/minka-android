@@ -32,3 +32,11 @@ data class Feed(
     /** Active listings in the categories the viewer chose as interests, newest first. */
     val byInterest: List<Listing>,
 )
+
+/** A title that matches the typed text, with what the viewer needs to pick it (Figma 3.02). */
+data class SearchSuggestion(
+    val title: String,
+    val category: Category?,
+    /** Active listings near the viewer whose title contains [title]. */
+    val nearbyCount: Int,
+)

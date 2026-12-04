@@ -150,7 +150,11 @@ class MockItemsServer(
         }
     }
 
-    private suspend fun search(user: String, request: SearchRequest): MockReply {
+    private suspend fun search(user: String, request: SearchRequest): MockReply =
+        MockReply.json(HttpStatusCode.OK, matching(user, request))
+
+    /** The listings the viewer can see that match [request], in the order the request asks for. */
+    private suspend fun matching(user: String, request: SearchRequest): List<ListingDto> {
         val district = viewerDistrict(user)
         val text = request.text.trim()
         val condition = request.condition?.let(Condition::valueOf)
@@ -165,22 +169,28 @@ class MockItemsServer(
                     item.owner.reputation.meets(request.minRating)
             }
             val nearest = matches.sortedBy { it.distanceKm ?: Double.POSITIVE_INFINITY }
-            val sorted = when (SearchSort.valueOf(request.sort)) {
+            when (SearchSort.valueOf(request.sort)) {
                 SearchSort.NEWEST -> matches.sortedByDescending { it.createdAt }
                 SearchSort.NEAREST -> nearest
                 SearchSort.BEST_RATED -> nearest.sortedByDescending { it.owner.reputation.rankedAverage() }
             }
-            MockReply.json(HttpStatusCode.OK, sorted)
         }
     }
 
-    private suspend fun suggestions(user: String, text: String): MockReply = document.read { db ->
-        val titles = if (text.isBlank()) {
-            emptyList()
-        } else {
-            db.visibleTo(user).map { it.draft.title }.filter { it.contains(text.trim(), ignoreCase = true) }.distinct()
+    /** Matching titles, each with the category of its nearest listing and how many listings contain it (3.02). */
+    private suspend fun suggestions(user: String, text: String): MockReply {
+        if (text.isBlank()) return MockReply.json(HttpStatusCode.OK, emptyList<SuggestionDto>())
+        val trimmed = text.trim()
+        val titles = document.read { db ->
+            db.visibleTo(user).map { it.draft.title }.filter { it.contains(trimmed, ignoreCase = true) }.distinct()
+        }.take(MAX_SUGGESTIONS)
+        val matches = matching(user, SearchRequest(text = trimmed))
+        val suggestions = titles.map { title ->
+            val containing = matches.filter { it.title.contains(title, ignoreCase = true) }
+            val exact = matches.firstOrNull { it.title.equals(title, ignoreCase = true) }
+            SuggestionDto(title, (exact ?: containing.firstOrNull())?.category, containing.size)
         }
-        MockReply.json(HttpStatusCode.OK, titles.take(MAX_SUGGESTIONS))
+        return MockReply.json(HttpStatusCode.OK, suggestions)
     }
 
     private suspend fun detail(user: String, id: String): MockReply {

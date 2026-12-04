@@ -16,6 +16,7 @@ import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.domain.OwnerSummary
 import com.trinitybytes.minka.features.items.domain.SearchQuery
 import com.trinitybytes.minka.features.items.domain.SearchSort
+import com.trinitybytes.minka.features.items.domain.SearchSuggestion
 import java.lang.reflect.Proxy
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -37,9 +38,10 @@ import org.junit.Test
 private class ScriptedItems {
     var listings: List<Listing> = emptyList()
     var failure: ItemsError? = null
-    var titles: List<String> = emptyList()
+    var suggestions: List<SearchSuggestion> = emptyList()
     var recents: List<String> = emptyList()
     val queries = mutableListOf<SearchQuery>()
+    val suggestionRequests = mutableListOf<String>()
     var cleared = 0
 
     /** Mirrors the mock server: text and condition and category narrow, distance and sort are ignored here. */
@@ -60,7 +62,10 @@ private class ScriptedItems {
                 queries += query
                 failure?.let { Outcome.Failure(it) } ?: Outcome.Success(matches(query))
             }
-            "suggestions" -> Outcome.Success(titles.filter { it.contains(args[0] as String, ignoreCase = true) })
+            "suggestions" -> {
+                suggestionRequests += args[0] as String
+                Outcome.Success(suggestions.filter { it.title.contains(args[0] as String, ignoreCase = true) })
+            }
             "recentSearches" -> Outcome.Success(recents)
             "addRecentSearch" -> {
                 recents = (listOf(args[0] as String) + recents.filterNot { it == args[0] }).take(10)
@@ -126,25 +131,20 @@ class SearchViewModelTest {
         assertTrue(items.queries.isEmpty())
     }
 
-    @Test fun `typing shows suggestions with their category and how many are near`() = runTest(dispatcher) {
-        items.titles = listOf("Bicicleta de montaña", "Bicicleta urbana")
-        items.listings = listOf(
-            listing("1", "Bicicleta de montaña"),
-            listing("2", "Bicicleta urbana"),
-            listing("3", "Casco de bici", Category.SPORTS),
+    @Test fun `typing shows the suggestions with one request and no search`() = runTest(dispatcher) {
+        items.suggestions = listOf(
+            SearchSuggestion("Bicicleta de montaña", Category.SPORTS, nearbyCount = 1),
+            SearchSuggestion("Bicicleta urbana", Category.SPORTS, nearbyCount = 1),
+            SearchSuggestion("Taladro", Category.TOOLS, nearbyCount = 2),
         )
         val viewModel = model()
         viewModel.onTextChange("bici")
         advanceUntilIdle()
         val state = viewModel.state.value
         assertEquals(SearchStage.Suggest, state.stage)
-        assertEquals(
-            listOf(
-                SearchSuggestion("Bicicleta de montaña", Category.SPORTS, nearbyCount = 1),
-                SearchSuggestion("Bicicleta urbana", Category.SPORTS, nearbyCount = 1),
-            ),
-            state.suggestions,
-        )
+        assertEquals(items.suggestions.take(2), state.suggestions)
+        assertEquals(listOf("bici"), items.suggestionRequests)
+        assertTrue(items.queries.isEmpty())
     }
 
     @Test fun `emptying the field goes back to the recents`() = runTest(dispatcher) {

@@ -25,7 +25,7 @@ interface ItemsRepository {
 
     suspend fun search(query: SearchQuery): ItemsOutcome<List<Listing>>
 
-    suspend fun suggestions(text: String): ItemsOutcome<List<String>>
+    suspend fun suggestions(text: String): ItemsOutcome<List<SearchSuggestion>>
 
     suspend fun recentSearches(): ItemsOutcome<List<String>>
 

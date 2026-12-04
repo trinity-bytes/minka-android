@@ -15,6 +15,7 @@ import com.trinitybytes.minka.features.items.domain.OwnerProfile
 import com.trinitybytes.minka.features.items.domain.OwnerSummary
 import com.trinitybytes.minka.features.items.domain.SavedDraft
 import com.trinitybytes.minka.features.items.domain.SearchQuery
+import com.trinitybytes.minka.features.items.domain.SearchSuggestion
 import java.time.Instant
 
 val ANA = OwnerSummary(id = "ana", name = "Ana Quispe", district = "Miraflores")
@@ -79,7 +80,7 @@ class FakeItemsRepository : ItemsRepository {
 
     override suspend fun feed(): ItemsOutcome<Loaded<Feed>> = unused()
     override suspend fun search(query: SearchQuery): ItemsOutcome<List<Listing>> = unused()
-    override suspend fun suggestions(text: String): ItemsOutcome<List<String>> = unused()
+    override suspend fun suggestions(text: String): ItemsOutcome<List<SearchSuggestion>> = unused()
     override suspend fun recentSearches(): ItemsOutcome<List<String>> = unused()
     override suspend fun addRecentSearch(text: String): ItemsOutcome<List<String>> = unused()
     override suspend fun clearRecentSearches(): ItemsOutcome<Unit> = unused()

@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
+import com.trinitybytes.minka.core.presentation.LoadFailure
+import com.trinitybytes.minka.core.presentation.LoadState
 import com.trinitybytes.minka.features.exchanges.domain.Review
 import com.trinitybytes.minka.features.exchanges.domain.Reviews
 import com.trinitybytes.minka.features.items.domain.Category
@@ -53,7 +55,7 @@ class OwnerProfileContentTest {
         compose.setContent {
             MinkaTheme {
                 OwnerProfileContent(
-                    state = OwnerProfileUiState(loading = false, profile = OwnerProfile(owner, listOf(guitar))),
+                    state = OwnerProfileUiState(load = LoadState.Content(), profile = OwnerProfile(owner, listOf(guitar))),
                     onBack = {},
                     onOpenListing = { opened = it },
                     onRetry = {},
@@ -73,7 +75,7 @@ class OwnerProfileContentTest {
         compose.setContent {
             MinkaTheme {
                 OwnerProfileContent(
-                    state = OwnerProfileUiState(loading = false, profile = OwnerProfile(owner, emptyList())),
+                    state = OwnerProfileUiState(load = LoadState.Content(), profile = OwnerProfile(owner, emptyList())),
                     onBack = {},
                     onOpenListing = {},
                     onRetry = {},
@@ -89,7 +91,7 @@ class OwnerProfileContentTest {
         compose.setContent {
             MinkaTheme {
                 OwnerProfileContent(
-                    state = OwnerProfileUiState(loading = false, notFound = true),
+                    state = OwnerProfileUiState(load = LoadState.Failed(LoadFailure.NotFound)),
                     onBack = { back++ },
                     onOpenListing = {},
                     onRetry = {},
@@ -106,7 +108,7 @@ class OwnerProfileContentTest {
         compose.setContent {
             MinkaTheme {
                 OwnerProfileContent(
-                    state = OwnerProfileUiState(loading = false, profile = OwnerProfile(owner, emptyList()), blocked = true),
+                    state = OwnerProfileUiState(load = LoadState.Content(), profile = OwnerProfile(owner, emptyList()), blocked = true),
                     onBack = {},
                     onOpenListing = {},
                     onRetry = {},
@@ -125,7 +127,7 @@ class OwnerProfileContentTest {
         compose.setContent {
             MinkaTheme {
                 OwnerProfileContent(
-                    state = OwnerProfileUiState(loading = false, profile = OwnerProfile(owner, emptyList()), blocked = false),
+                    state = OwnerProfileUiState(load = LoadState.Content(), profile = OwnerProfile(owner, emptyList()), blocked = false),
                     onBack = {},
                     onOpenListing = {},
                     onRetry = {},
@@ -154,7 +156,7 @@ class OwnerProfileContentTest {
             MinkaTheme {
                 OwnerProfileContent(
                     state = OwnerProfileUiState(
-                        loading = false,
+                        load = LoadState.Content(),
                         profile = OwnerProfile(owner, emptyList()),
                         tab = OwnerProfileTab.REVIEWS,
                         reviews = reviews,
@@ -180,7 +182,7 @@ class OwnerProfileContentTest {
             MinkaTheme {
                 OwnerProfileContent(
                     state = OwnerProfileUiState(
-                        loading = false,
+                        load = LoadState.Content(),
                         profile = OwnerProfile(owner, emptyList()),
                         tab = OwnerProfileTab.REVIEWS,
                         reviews = Reviews(Reputation.None, emptyList()),
@@ -209,7 +211,7 @@ class OwnerProfileContentTest {
                 MinkaTheme {
                     OwnerProfileContent(
                         state = OwnerProfileUiState(
-                            loading = false,
+                            load = LoadState.Content(),
                             profile = OwnerProfile(owner, emptyList()),
                             tab = OwnerProfileTab.REVIEWS,
                             reviews = reviews,

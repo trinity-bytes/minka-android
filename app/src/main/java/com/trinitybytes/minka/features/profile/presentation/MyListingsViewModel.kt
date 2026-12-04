@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
+import com.trinitybytes.minka.core.presentation.LoadFailure
 import com.trinitybytes.minka.core.presentation.getEnum
 import com.trinitybytes.minka.features.items.application.DeleteListing
 import com.trinitybytes.minka.features.items.application.GetMyDrafts
@@ -16,6 +17,7 @@ import com.trinitybytes.minka.features.items.domain.ItemsOutcome
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.domain.SavedDraft
+import com.trinitybytes.minka.features.items.presentation.toLoadFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.async
@@ -39,13 +41,15 @@ data class MyListingsUiState(
     val drafts: List<SavedDraft> = emptyList(),
     /** Something shown comes from the device cache, or a refresh failed for lack of network. */
     val offline: Boolean = false,
-    /** Nothing could be loaded: the screen shows the full error state. */
-    val error: Boolean = false,
+    /** Nothing could be loaded: why; the screen shows the full error state. */
+    val failure: LoadFailure? = null,
     /** The listing the expanded detail pane manages. */
     val selectedId: String? = null,
     /** The listing or draft waiting for the confirmation dialog of 4.08. */
     val pendingDelete: String? = null,
-)
+) {
+    val error: Boolean get() = failure != null
+}
 
 /** One-shot messages of 11.05 and 11.06. */
 sealed interface MyListingsEvent {
@@ -91,7 +95,7 @@ class MyListingsViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            mutableState.update { it.copy(loading = it.error, error = false) }
+            mutableState.update { it.copy(loading = it.error, failure = null) }
             load()
         }
     }
@@ -146,9 +150,15 @@ class MyListingsViewModel @Inject constructor(
                 paused = (paused as? Outcome.Success)?.value?.value ?: state.paused,
                 drafts = (drafts as? Outcome.Success)?.value ?: state.drafts,
                 offline = cached || failures.any { it.error == ItemsError.Offline },
-                error = failures.size == FILTERS_LOADED,
+                failure = failures.takeIf { it.size == FILTERS_LOADED }?.loadFailure(),
             )
         }
+    }
+
+    /** Why none of the three loads worked: offline if any of them was, otherwise the first reason. */
+    private fun List<Outcome.Failure<ItemsError>>.loadFailure(): LoadFailure {
+        val reasons = map { it.error.toLoadFailure() }
+        return if (LoadFailure.Offline in reasons) LoadFailure.Offline else reasons.first()
     }
 
     private companion object {

@@ -85,19 +85,23 @@ private fun Listing.toEntity(viewerId: String) = ListingEntity(
     ownerExchangeCount = owner.reputation.exchangeCount,
 )
 
-/** Null for a row without photos, which cannot be a listing; such a row is skipped rather than shown broken. */
-private fun ListingEntity.toDomain(): Listing? {
+/**
+ * Null for a row that cannot be a listing: without photos, or with a category, condition or status this version
+ * does not know (written by another version of the app). Such a row is skipped rather than shown broken or
+ * taking the rest of the cached list down with it.
+ */
+internal fun ListingEntity.toDomain(): Listing? {
     val cover = photos.firstOrNull() ?: return null
     return Listing(
         id = id,
         cover = cover,
         morePhotos = photos.drop(1),
         title = title,
-        category = Category.valueOf(category),
-        condition = Condition.valueOf(condition),
-        wants = wants.map(Category::valueOf),
+        category = enumOrNull<Category>(category) ?: return null,
+        condition = enumOrNull<Condition>(condition) ?: return null,
+        wants = wants.map { enumOrNull<Category>(it) ?: return null },
         district = district,
-        status = ListingStatus.valueOf(status),
+        status = enumOrNull<ListingStatus>(status) ?: return null,
         owner = OwnerSummary(
             id = ownerId,
             name = ownerName,
@@ -115,3 +119,5 @@ private fun ListingEntity.toDomain(): Listing? {
         distanceKm = distanceKm,
     )
 }
+
+private inline fun <reified E : Enum<E>> enumOrNull(name: String): E? = enumValues<E>().firstOrNull { it.name == name }

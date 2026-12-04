@@ -16,6 +16,7 @@ import com.trinitybytes.minka.features.items.domain.ItemsError
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.SearchQuery
 import com.trinitybytes.minka.features.items.domain.SearchSort
+import com.trinitybytes.minka.features.items.domain.SearchSuggestion
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -51,14 +52,6 @@ data class SearchFilters(
     /** The number in "Filtros · 3": category, minimum condition, distance and minimum reputation. */
     val activeCount: Int get() = listOfNotNull(category, condition, distanceKm, minRating).size
 }
-
-/** A title that matches the typed text, with what the viewer needs to pick it (Figma 3.02). */
-data class SearchSuggestion(
-    val title: String,
-    val category: Category?,
-    /** Active listings near the viewer whose title contains [title]. */
-    val nearbyCount: Int,
-)
 
 /** The filter sheet (Figma 3.07): the [draft] being edited and how many results it would show. */
 data class FilterSheetState(
@@ -257,9 +250,7 @@ class SearchViewModel @Inject constructor(
     private fun loadSuggestions(text: String) {
         suggestionsJob?.cancel()
         suggestionsJob = viewModelScope.launch {
-            val titles = (getSuggestions(text) as? Outcome.Success)?.value.orEmpty()
-            val matches = (searchListings(SearchQuery(text = text)) as? Outcome.Success)?.value.orEmpty()
-            val suggestions = titles.map { title -> suggestion(title, matches) }
+            val suggestions = (getSuggestions(text) as? Outcome.Success)?.value.orEmpty()
             change {
                 val stale = it.stage != SearchStage.Suggest || it.text.trim() != text
                 if (stale) it else it.copy(suggestions = suggestions)
@@ -277,12 +268,6 @@ class SearchViewModel @Inject constructor(
                 if (current?.draft == sheet.draft) s.copy(filterSheet = current.copy(count = count)) else s
             }
         }
-    }
-
-    private fun suggestion(title: String, matches: List<Listing>): SearchSuggestion {
-        val containing = matches.filter { it.title.contains(title, ignoreCase = true) }
-        val exact = matches.firstOrNull { it.title.equals(title, ignoreCase = true) }
-        return SearchSuggestion(title, (exact ?: containing.firstOrNull())?.category, containing.size)
     }
 
     private fun change(transform: (SearchUiState) -> SearchUiState) {
