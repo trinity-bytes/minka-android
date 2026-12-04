@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.trinitybytes.minka.R
+import com.trinitybytes.minka.core.designsystem.motion.minkaRiseIn
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 
@@ -48,6 +49,7 @@ fun MinkaErrorState(
 ) {
     Column(
         modifier = modifier
+            .minkaRiseIn()
             .widthIn(max = ErrorStateMaxWidth)
             .fillMaxWidth()
             .background(MinkaTheme.colors.raised, MaterialTheme.shapes.extraLarge)

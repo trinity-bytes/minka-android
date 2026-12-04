@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.features.exchanges.presentation.closing
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,8 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaSnackbarHost
 import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBar
 import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
 import com.trinitybytes.minka.core.designsystem.component.isExpandedWindow
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.fadeThrough
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
@@ -133,14 +136,17 @@ fun ClosingContent(
         val exchange = state.exchange
         val stage = state.stage
         FormPanel(expanded) {
-            when {
-                stage == ClosingStage.LOADING ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { MinkaLoadingIndicator() }
-                exchange == null && state.error == ExchangesError.Offline ->
-                    MinkaOfflineScreen(onBack = actions.onBack, onRetry = actions.onRetryLoad)
-                exchange == null || stage == ClosingStage.UNAVAILABLE -> Unavailable(actions.onBack)
-                else -> Stage(state, stage, exchange, actions, zone, expanded)
+            // Stages are siblings with no spatial relation (scan, type, show code, success): fade-through. The
+            // prompts (sheets and dialogs) belong to the stage, not to the page, and keep their own motion.
+            val reduced = LocalReducedMotion.current
+            AnimatedContent(
+                targetState = closingPage(state, exchange),
+                transitionSpec = { fadeThrough(reduced) },
+                label = "closingStage",
+            ) { page ->
+                ClosingPageContent(page, state, exchange, actions, zone)
             }
+            if (exchange != null) Prompts(state, stage, exchange, actions, expanded)
         }
         MinkaSnackbarHost(
             snackbar,
@@ -149,19 +155,39 @@ fun ClosingContent(
     }
 }
 
+/** The page the closing flow shows; a change of page fades through, a change of prompt over it does not. */
+private enum class ClosingPage { LOADING, OFFLINE, UNAVAILABLE, COMPLETED, SAVED_OFFLINE, SYNC_FAILED, SCAN, TYPE, SHOW }
+
+private fun closingPage(state: ClosingUiState, exchange: Exchange?): ClosingPage = when {
+    state.stage == ClosingStage.LOADING -> ClosingPage.LOADING
+    exchange == null && state.error == ExchangesError.Offline -> ClosingPage.OFFLINE
+    exchange == null || state.stage == ClosingStage.UNAVAILABLE -> ClosingPage.UNAVAILABLE
+    state.stage == ClosingStage.COMPLETED -> ClosingPage.COMPLETED
+    state.stage == ClosingStage.SAVED_OFFLINE -> ClosingPage.SAVED_OFFLINE
+    state.stage == ClosingStage.SYNC_FAILED -> ClosingPage.SYNC_FAILED
+    state.mode == ClosingMode.SCAN -> ClosingPage.SCAN
+    state.mode == ClosingMode.TYPE -> ClosingPage.TYPE
+    else -> ClosingPage.SHOW
+}
+
 @Composable
-private fun Stage(
-    state: ClosingUiState,
-    stage: ClosingStage,
-    exchange: Exchange,
-    actions: ClosingActions,
-    zone: ZoneId,
-    expanded: Boolean,
-) {
+private fun ClosingPageContent(page: ClosingPage, state: ClosingUiState, exchange: Exchange?, actions: ClosingActions, zone: ZoneId) {
+    if (page == ClosingPage.LOADING) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { MinkaLoadingIndicator() }
+        return
+    }
+    if (page == ClosingPage.OFFLINE) {
+        MinkaOfflineScreen(onBack = actions.onBack, onRetry = actions.onRetryLoad)
+        return
+    }
+    if (page == ClosingPage.UNAVAILABLE || exchange == null) {
+        Unavailable(actions.onBack)
+        return
+    }
     val name = firstName(exchange.counterpart.name)
-    when (stage) {
-        ClosingStage.COMPLETED -> Completed(exchange, name, actions, zone)
-        ClosingStage.SAVED_OFFLINE -> Outcome(
+    when (page) {
+        ClosingPage.COMPLETED -> Completed(exchange, name, actions, zone)
+        ClosingPage.SAVED_OFFLINE -> Outcome(
             icon = Icons.Rounded.CloudOff,
             iconContainer = MinkaTheme.colors.sky,
             iconTint = MinkaTheme.colors.onSky,
@@ -175,7 +201,7 @@ private fun Stage(
                 size = MinkaButtonSize.Large,
             )
         }
-        ClosingStage.SYNC_FAILED -> Outcome(
+        ClosingPage.SYNC_FAILED -> Outcome(
             icon = Icons.Rounded.SyncProblem,
             iconContainer = MinkaTheme.colors.coralContainer,
             iconTint = MaterialTheme.colorScheme.error,
@@ -197,18 +223,19 @@ private fun Stage(
                 style = MinkaButtonStyle.Text,
             )
         }
-        else -> {
-            when (state.mode) {
-                ClosingMode.SCAN -> ScanBase(name, actions)
-                ClosingMode.TYPE -> TypeBase(state, name, actions)
-                ClosingMode.SHOW, ClosingMode.STATUS -> ShowCode(state, name, actions)
-            }
-            when {
-                stage == ClosingStage.CONFIRM -> ConfirmSheet(state, exchange, name, actions, expanded)
-                stage == ClosingStage.WAITING -> WaitingSheet(exchange, name, actions, expanded)
-                stage == ClosingStage.SCAN && state.scanError -> OtherCodeSheet(name, actions, expanded)
-            }
-        }
+        ClosingPage.SCAN -> ScanBase(name, actions)
+        ClosingPage.TYPE -> TypeBase(state, name, actions)
+        else -> ShowCode(state, name, actions)
+    }
+}
+
+@Composable
+private fun Prompts(state: ClosingUiState, stage: ClosingStage, exchange: Exchange, actions: ClosingActions, expanded: Boolean) {
+    val name = firstName(exchange.counterpart.name)
+    when {
+        stage == ClosingStage.CONFIRM -> ConfirmSheet(state, exchange, name, actions, expanded)
+        stage == ClosingStage.WAITING -> WaitingSheet(exchange, name, actions, expanded)
+        stage == ClosingStage.SCAN && state.scanError -> OtherCodeSheet(name, actions, expanded)
     }
 }
 

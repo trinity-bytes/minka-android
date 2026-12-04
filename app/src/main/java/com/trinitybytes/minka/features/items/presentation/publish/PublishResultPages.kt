@@ -26,7 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -44,6 +44,8 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaExpressiveShapes
 import com.trinitybytes.minka.core.designsystem.component.MinkaLoadingIndicator
 import com.trinitybytes.minka.core.designsystem.component.MinkaSticker
 import com.trinitybytes.minka.core.designsystem.component.MinkaStickerTone
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.minkaSpatialSpec
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.items.domain.Listing
@@ -137,11 +139,13 @@ internal fun PublishedPage(listing: Listing, actions: PublishActions, modifier: 
 
 @Composable
 private fun PhotoStage(cover: String) {
-    var entered by remember { mutableStateOf(false) }
+    // Once, on arrival: fade and scale up from 0.8 (never from 0). Already settled when motion is reduced.
+    val reduced = LocalReducedMotion.current
+    var entered by remember { mutableStateOf(reduced) }
     LaunchedEffect(Unit) { entered = true }
     val pop by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        animationSpec = minkaSpatialSpec(fast = true),
         label = "badge",
     )
     Box(
@@ -167,7 +171,11 @@ private fun PhotoStage(cover: String) {
                 .align(Alignment.TopStart)
                 .padding(MinkaSpacing.s16)
                 .size(56.dp)
-                .scale(pop)
+                .graphicsLayer {
+                    alpha = pop.coerceIn(0f, 1f)
+                    scaleX = BADGE_ENTER_SCALE + (1f - BADGE_ENTER_SCALE) * pop
+                    scaleY = scaleX
+                }
                 .background(MinkaTheme.colors.coral, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
@@ -190,5 +198,6 @@ private fun PhotoStage(cover: String) {
 }
 
 private val StageHeight = 360.dp
+private const val BADGE_ENTER_SCALE = 0.8f
 private const val PHOTO_WIDTH_FRACTION = 0.84f
 private const val PHOTO_HEIGHT_FRACTION = 0.92f

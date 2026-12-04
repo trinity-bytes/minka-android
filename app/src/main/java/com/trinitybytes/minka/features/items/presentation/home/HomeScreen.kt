@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -59,12 +60,15 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaMessageEffect
 import com.trinitybytes.minka.core.designsystem.component.MinkaSnackbarHost
 import com.trinitybytes.minka.core.designsystem.component.MinkaSticker
 import com.trinitybytes.minka.core.designsystem.component.isExpandedWidth
+import com.trinitybytes.minka.core.designsystem.motion.MinkaBone
+import com.trinitybytes.minka.core.designsystem.motion.minkaRiseIn
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.items.domain.Category
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.presentation.component.ListingCard
+import com.trinitybytes.minka.core.designsystem.motion.StateCrossfade
 import com.trinitybytes.minka.features.items.presentation.component.ItemCategories
 import com.trinitybytes.minka.features.items.presentation.component.labelRes
 import com.trinitybytes.minka.navigation.LocalShellExpanded
@@ -73,7 +77,7 @@ import com.trinitybytes.minka.navigation.LocalShellExpanded
 @Composable
 fun HomeScreen(
     onOpenSearch: () -> Unit,
-    onOpenListing: (String) -> Unit,
+    onOpenListing: (Listing) -> Unit,
     onScrollChanged: (Boolean) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -94,7 +98,7 @@ fun HomeScreen(
 internal fun HomeContent(
     state: HomeUiState,
     onOpenSearch: () -> Unit,
-    onOpenListing: (String) -> Unit,
+    onOpenListing: (Listing) -> Unit,
     onRefresh: () -> Unit,
     onSelectCategory: (Category) -> Unit = {},
     onScrollChanged: (Boolean) -> Unit = {},
@@ -128,42 +132,39 @@ internal fun HomeContent(
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
-                    state = gridState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(MinkaSpacing.s16),
-                    verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
-                    horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
-                ) {
-                    if (state.loading) {
-                        item(span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton-header") { SkeletonHeader() }
-                        items(columns * 2, key = { "skeleton-$it" }, contentType = { "skeleton" }) { SkeletonCard() }
-                    } else {
-                        item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                            HomeHeader(state, onOpenSearch, onSelectCategory, onSelectAll, onRefresh)
+                StateCrossfade(state.loading, Modifier.fillMaxSize(), label = "homeLoading") { loading ->
+                    if (loading) {
+                        HomeGrid(columns, rememberLazyGridState(), userScrollEnabled = false) {
+                            item(span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton-header") { SkeletonHeader() }
+                            items(columns * 2, key = { "skeleton-$it" }, contentType = { "skeleton" }) { SkeletonCard() }
                         }
-                        if (state.feed != null) {
-                            item(span = { GridItemSpan(maxLineSpan) }, contentType = "title-nearby") {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        stringResource(R.string.feed_nearby),
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.titleLarge,
-                                    )
-                                    MinkaButton(
-                                        stringResource(R.string.feed_see_all),
-                                        onOpenSearch,
-                                        style = MinkaButtonStyle.Text,
-                                    )
-                                }
+                    } else {
+                        HomeGrid(columns, gridState) {
+                            item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                                HomeHeader(state, onOpenSearch, onSelectCategory, onSelectAll, onRefresh)
                             }
-                            if (nearby.isEmpty()) {
-                                item(span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
-                                    EmptyNearby(onOpenSearch)
+                            if (state.feed != null) {
+                                item(span = { GridItemSpan(maxLineSpan) }, contentType = "title-nearby") {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            stringResource(R.string.feed_nearby),
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.titleLarge,
+                                        )
+                                        MinkaButton(
+                                            stringResource(R.string.feed_see_all),
+                                            onOpenSearch,
+                                            style = MinkaButtonStyle.Text,
+                                        )
+                                    }
                                 }
-                            } else {
-                                listingItems(nearby, expanded, onOpenListing)
+                                if (nearby.isEmpty()) {
+                                    item(span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
+                                        EmptyNearby(onOpenSearch)
+                                    }
+                                } else {
+                                    listingItems(nearby, expanded, onOpenListing)
+                                }
                             }
                         }
                     }
@@ -172,6 +173,25 @@ internal fun HomeContent(
             MinkaSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
     }
+}
+
+@Composable
+private fun HomeGrid(
+    columns: Int,
+    state: LazyGridState,
+    userScrollEnabled: Boolean = true,
+    content: LazyGridScope.() -> Unit,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        state = state,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(MinkaSpacing.s16),
+        verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
+        horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
+        userScrollEnabled = userScrollEnabled,
+        content = content,
+    )
 }
 
 @Composable
@@ -257,37 +277,32 @@ private fun HomeHeader(
 private fun SkeletonHeader() {
     Column(verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Bone(Modifier.width(96.dp).height(28.dp))
-            Bone(Modifier.size(32.dp))
+            MinkaBone(Modifier.width(96.dp).height(28.dp))
+            MinkaBone(Modifier.size(32.dp))
         }
-        Bone(Modifier.width(200.dp).height(36.dp))
-        Bone(Modifier.fillMaxWidth().height(56.dp))
+        MinkaBone(Modifier.width(200.dp).height(36.dp))
+        MinkaBone(Modifier.fillMaxWidth().height(56.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
-            listOf(56, 72, 64, 72).forEach { Bone(Modifier.width(it.dp).height(32.dp)) }
+            listOf(56, 72, 64, 72).forEach { MinkaBone(Modifier.width(it.dp).height(32.dp)) }
         }
-        Bone(Modifier.width(140.dp).height(24.dp))
+        MinkaBone(Modifier.width(140.dp).height(24.dp))
     }
-}
-
-@Composable
-private fun Bone(modifier: Modifier) {
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium))
 }
 
 @Composable
 private fun SkeletonCard() {
     Column(Modifier.fillMaxWidth().height(226.dp), verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
-        Bone(Modifier.fillMaxWidth().height(140.dp))
-        Bone(Modifier.fillMaxWidth().height(20.dp))
-        Bone(Modifier.fillMaxWidth(.7f).height(16.dp))
-        Bone(Modifier.fillMaxWidth(.5f).height(24.dp))
+        MinkaBone(Modifier.fillMaxWidth().height(140.dp))
+        MinkaBone(Modifier.fillMaxWidth().height(20.dp))
+        MinkaBone(Modifier.fillMaxWidth(.7f).height(16.dp))
+        MinkaBone(Modifier.fillMaxWidth(.5f).height(24.dp))
     }
 }
 
 @Composable
 private fun EmptyNearby(onOpenSearch: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(vertical = MinkaSpacing.s16),
+        Modifier.fillMaxWidth().minkaRiseIn().padding(vertical = MinkaSpacing.s16),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16),
     ) {
@@ -310,11 +325,11 @@ private fun EmptyNearby(onOpenSearch: () -> Unit) {
     }
 }
 
-private fun LazyGridScope.listingItems(listings: List<Listing>, expanded: Boolean, onOpenListing: (String) -> Unit) {
+private fun LazyGridScope.listingItems(listings: List<Listing>, expanded: Boolean, onOpenListing: (Listing) -> Unit) {
     items(listings, key = { it.id }, contentType = { "listing" }) { listing ->
         ListingCard(
             listing,
-            onClick = { onOpenListing(listing.id) },
+            onClick = { onOpenListing(listing) },
             modifier = if (expanded) Modifier.width(164.dp) else Modifier.fillMaxWidth(),
         )
     }

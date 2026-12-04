@@ -27,6 +27,7 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaButton
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonStyle
 import com.trinitybytes.minka.core.designsystem.component.MinkaListGroup
 import com.trinitybytes.minka.core.designsystem.component.MinkaListItem
+import com.trinitybytes.minka.core.designsystem.motion.minkaRiseIn
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.Category
 import com.trinitybytes.minka.features.items.domain.SearchSuggestion
@@ -126,7 +127,8 @@ internal fun SuggestionsContent(
     ) {
         if (suggestions.isNotEmpty()) {
             item(key = "suggestions", contentType = "suggestions") {
-                MinkaListGroup {
+                // Fade only: typing is frequent, so no travel and no stagger.
+                MinkaListGroup(Modifier.minkaRiseIn(0.dp)) {
                     suggestions.forEach { suggestion ->
                         MinkaListItem(
                             headline = suggestion.title,

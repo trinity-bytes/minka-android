@@ -54,7 +54,6 @@ internal fun ReviewPage(
     showPreview: Boolean = true,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16)) {
-        StepProgress(PublishPage.Review)
         PageTitle(stringResource(R.string.publish_review_title))
         if (showPreview) PreviewCard(draft)
         Checklist(draft, actions)

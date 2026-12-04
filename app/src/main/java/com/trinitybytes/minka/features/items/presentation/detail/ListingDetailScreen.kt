@@ -53,6 +53,7 @@ import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.features.items.domain.Listing
+import com.trinitybytes.minka.core.designsystem.motion.StateCrossfade
 import java.time.Instant
 import kotlinx.coroutines.launch
 
@@ -132,6 +133,8 @@ fun ListingDetailScreen(
         snackbarHostState = snackbarHostState,
         now = remember { Instant.now() },
         modifier = modifier,
+        coverPhoto = route.coverPhoto,
+        sharedPhotoKey = "photo-${route.listingId}",
     )
 }
 
@@ -143,21 +146,26 @@ fun ListingDetailContent(
     snackbarHostState: SnackbarHostState,
     now: Instant,
     modifier: Modifier = Modifier,
+    /** The cover the card showed, drawn while loading so the shared photo has a target at once. */
+    coverPhoto: String? = null,
+    sharedPhotoKey: String? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val windowWidth = LocalWindowInfo.current.containerDpSize.width
         val asPane = windowWidth >= ExpandedWidthBreakpoint && maxWidth < TwoPaneMinWidth
         val onBack = actions.onBack.takeUnless { asPane }
-        when (val phase = state.phase) {
-            DetailPhase.Loading -> DetailSkeleton(onBack)
-            DetailPhase.Unavailable -> DetailUnavailable(onBack, actions.onFindSimilar)
-            is DetailPhase.Failed -> if (phase.offline) {
-                MinkaOfflineScreen(onBack = onBack, onRetry = actions.onRetry)
-            } else {
-                MinkaLoadErrorScreen(onBack = onBack, onRetry = actions.onRetry)
-            }
-            DetailPhase.Loaded -> state.listing?.let { listing ->
-                LoadedDetail(listing, state, actions, onBack, now, twoPane = maxWidth >= TwoPaneMinWidth)
+        StateCrossfade(state.phase, Modifier.fillMaxSize(), label = "detailPhase") { phase ->
+            when (phase) {
+                DetailPhase.Loading -> DetailSkeleton(onBack, coverPhoto = coverPhoto, sharedPhotoKey = sharedPhotoKey)
+                DetailPhase.Unavailable -> DetailUnavailable(onBack, actions.onFindSimilar)
+                is DetailPhase.Failed -> if (phase.offline) {
+                    MinkaOfflineScreen(onBack = onBack, onRetry = actions.onRetry)
+                } else {
+                    MinkaLoadErrorScreen(onBack = onBack, onRetry = actions.onRetry)
+                }
+                DetailPhase.Loaded -> state.listing?.let { listing ->
+                    LoadedDetail(listing, state, actions, onBack, now, twoPane = maxWidth >= TwoPaneMinWidth)
+                }
             }
         }
         MinkaSnackbarHost(
@@ -195,6 +203,7 @@ private fun LoadedDetail(
                     modifier = Modifier.width(MediaPaneWidth).fillMaxHeight(),
                     corners = RoundedCornerShape(24.dp),
                     overlay = galleryActions,
+                    sharedPhotoKey = "photo-${listing.id}",
                 )
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     DetailInfo(
@@ -213,6 +222,7 @@ private fun LoadedDetail(
                     status = listing.status,
                     modifier = Modifier.fillMaxWidth().height(320.dp),
                     overlay = galleryActions,
+                    sharedPhotoKey = "photo-${listing.id}",
                 )
                 DetailInfo(
                     listing, state.isOwner, state.offline, now, actions.onOpenOwner,

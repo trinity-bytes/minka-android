@@ -5,6 +5,8 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.rememberSystemReducedMotion
 
 /**
  * Minka theme: Material 3 roles plus [MinkaTheme] tokens for what Material has no slot for.
@@ -16,6 +18,7 @@ fun MinkaTheme(
 ) {
     CompositionLocalProvider(
         LocalMinkaColors provides LightMinkaColors,
+        LocalReducedMotion provides rememberSystemReducedMotion(),
     ) {
         MaterialExpressiveTheme(
             colorScheme = LightColorScheme,

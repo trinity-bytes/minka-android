@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.features.exchanges.presentation.thread
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,17 +45,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.component.MinkaBadge
+import com.trinitybytes.minka.core.designsystem.motion.minkaEffectsSpec
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
@@ -113,14 +121,21 @@ fun CenterPill(
 
 /** A text message: mine on the brand container at the end, theirs on the raised card at the start (7.01). */
 @Composable
-fun TextBubble(message: Message.Text, mine: Boolean, counterpart: String, zone: ZoneId) {
+fun TextBubble(
+    message: Message.Text,
+    mine: Boolean,
+    counterpart: String,
+    zone: ZoneId,
+    modifier: Modifier = Modifier,
+    enterProgress: State<Float>? = null,
+) {
     val time = clockText(message.sentAt, zone)
     val description = if (mine) {
         stringResource(R.string.thread_message_mine, time, message.text)
     } else {
         stringResource(R.string.thread_message_theirs, counterpart, time, message.text)
     }
-    BubbleFrame(mine) {
+    BubbleFrame(mine, modifier, enterProgress) {
         BubbleBody(
             text = message.text,
             time = time,
@@ -135,12 +150,18 @@ fun TextBubble(message: Message.Text, mine: Boolean, counterpart: String, zone: 
  * an error icon and "No enviado…", and tapping it opens "Reintentar" / "Eliminar" (7.06).
  */
 @Composable
-fun OutgoingBubble(message: OutgoingMessage, onRetry: (String) -> Unit, onDelete: (String) -> Unit) {
+fun OutgoingBubble(
+    message: OutgoingMessage,
+    onRetry: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enterProgress: State<Float>? = null,
+) {
     val failed = message.state == DeliveryState.FAILED
     val scheme = MaterialTheme.colorScheme
     var options by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-        BubbleFrame(mine = true) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        BubbleFrame(mine = true, enterProgress = enterProgress) {
             Box {
                 Surface(
                     onClick = { options = true },
@@ -176,11 +197,18 @@ fun OutgoingBubble(message: OutgoingMessage, onRetry: (String) -> Unit, onDelete
                 }
             }
         }
-        MetaLine(
-            icon = if (failed) Icons.Rounded.ErrorOutline else Icons.Rounded.Schedule,
-            text = stringResource(if (failed) R.string.thread_failed else R.string.thread_sending),
-            tint = if (failed) scheme.error else scheme.onSurfaceVariant,
-        )
+        // Sending -> failed swaps the icon and the line: a short cross-fade, never a jump.
+        Crossfade(
+            targetState = failed,
+            animationSpec = minkaEffectsSpec(),
+            label = "deliveryStatus",
+        ) { isFailed ->
+            MetaLine(
+                icon = if (isFailed) Icons.Rounded.ErrorOutline else Icons.Rounded.Schedule,
+                text = stringResource(if (isFailed) R.string.thread_failed else R.string.thread_sending),
+                tint = if (isFailed) scheme.error else scheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -210,13 +238,38 @@ private fun MetaLine(icon: ImageVector, text: String, tint: Color, modifier: Mod
 }
 
 @Composable
-private fun BubbleFrame(mine: Boolean, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = MinkaSpacing.s16)) {
-        Box(Modifier.align(if (mine) Alignment.CenterEnd else Alignment.CenterStart).widthIn(max = BubbleMaxWidth)) {
+private fun BubbleFrame(mine: Boolean, modifier: Modifier = Modifier, enterProgress: State<Float>? = null, content: @Composable () -> Unit) {
+    val anchorRight = mine == (LocalLayoutDirection.current == LayoutDirection.Ltr)
+    Box(modifier.fillMaxWidth().padding(horizontal = MinkaSpacing.s16)) {
+        Box(
+            Modifier
+                .align(if (mine) Alignment.CenterEnd else Alignment.CenterStart)
+                .widthIn(max = BubbleMaxWidth)
+                .bubbleEnter(enterProgress, anchorRight),
+        ) {
             content()
         }
     }
 }
+
+internal val BubbleEnterProgress = SemanticsPropertyKey<Float>("BubbleEnterProgress")
+
+/** Draw the enter around the sender's bottom corner without changing the row's measured size. */
+private fun Modifier.bubbleEnter(progress: State<Float>?, anchorRight: Boolean): Modifier {
+    val semantics = semantics { this[BubbleEnterProgress] = progress?.value ?: 1f }
+    if (progress == null) return semantics
+    return semantics.graphicsLayer {
+        val p = progress.value
+        alpha = p
+        translationY = (1f - p) * BubbleRise.toPx()
+        scaleX = BubbleStartScale + (1f - BubbleStartScale) * p
+        scaleY = scaleX
+        transformOrigin = TransformOrigin(if (anchorRight) 1f else 0f, 1f)
+    }
+}
+
+private const val BubbleStartScale = 0.96f
+private val BubbleRise = 8.dp
 
 @Composable
 private fun BubbleBody(text: String, time: String, mine: Boolean, modifier: Modifier = Modifier) {

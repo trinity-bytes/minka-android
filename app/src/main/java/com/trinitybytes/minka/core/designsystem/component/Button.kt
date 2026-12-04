@@ -14,6 +14,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonShapes
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
@@ -68,6 +71,7 @@ enum class MinkaButtonSize {
  * label (Figma 1.07: 36 dp indicator on a Large button).
  */
 @Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun MinkaButton(
     text: String,
     onClick: () -> Unit,
@@ -84,7 +88,7 @@ fun MinkaButton(
         onClick = onClick,
         modifier = if (isLarge) modifier.heightIn(min = LargeHeight) else modifier,
         enabled = enabled && !loading,
-        shape = MinkaShapes.full,
+        shapes = buttonShapes(),
         colors = buttonColors(style, loading),
         border = if (isOutlined) outlinedBorder(enabled) else null,
         contentPadding = if (style == MinkaButtonStyle.Text) TextContentPadding else ButtonDefaults.ContentPadding,
@@ -105,6 +109,14 @@ fun MinkaButton(
         Text(text, style = if (isLarge) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
     }
 }
+
+/** Pill that morphs to a tighter corner while pressed (M3 Expressive); stays a pill when motion is reduced. */
+@Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun buttonShapes(): ButtonShapes = ButtonDefaults.shapes(
+    shape = MinkaShapes.full,
+    pressedShape = if (LocalReducedMotion.current) MinkaShapes.full else ButtonDefaults.pressedShape,
+)
 
 private val LargeHeight = 56.dp
 private val LargeLoadingSize = 36.dp

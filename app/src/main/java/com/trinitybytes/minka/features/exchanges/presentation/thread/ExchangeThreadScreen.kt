@@ -1,5 +1,12 @@
 package com.trinitybytes.minka.features.exchanges.presentation.thread
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,12 +51,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -60,6 +69,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -76,6 +87,10 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaMessageEffect
 import com.trinitybytes.minka.core.designsystem.component.MinkaOfflineScreen
 import com.trinitybytes.minka.core.designsystem.component.MinkaSnackbarHost
 import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
+import com.trinitybytes.minka.core.designsystem.motion.minkaEffectsSpec
+import com.trinitybytes.minka.core.designsystem.motion.minkaSpatialSpec
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
@@ -94,6 +109,7 @@ import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.presentation.component.ListingPhoto
 import com.trinitybytes.minka.navigation.ExchangesRequest
 import com.trinitybytes.minka.navigation.LocalExchangesRequest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -273,20 +289,39 @@ private fun ThreadLayout(state: ThreadUiState, exchange: Exchange, actions: Thre
                 }
             }
             val meeting = exchange.meeting
-            if (!keyboardSized && state.meetingFixed && meeting != null) PinnedMeeting(meeting, zone)
-            if ((state.meetingToAnswer || state.meetingWaiting) && meeting != null) {
-                MeetingCard(
-                    meeting = meeting,
-                    counterpart = name,
-                    toAnswer = state.meetingToAnswer,
-                    acting = state.acting,
-                    zone = zone,
-                    onChange = actions.onChangeMeeting,
-                    onAccept = actions.onAcceptMeeting,
-                    onWithdraw = actions.onWithdrawMeeting,
-                    compact = compact,
-                    tight = keyboardSized,
-                )
+            val meetingSlot = when {
+                meeting == null -> MeetingSlot.NONE
+                !keyboardSized && state.meetingFixed -> MeetingSlot.PINNED
+                state.meetingToAnswer || state.meetingWaiting -> MeetingSlot.CARD
+                else -> MeetingSlot.NONE
+            }
+            // A proposal becoming the fixed meeting (or being withdrawn) is one rare change on one card: the
+            // content cross-fades and the slot resizes, instead of the thread jumping.
+            val fade = minkaEffectsSpec<Float>()
+            val resize = minkaSpatialSpec<IntSize>()
+            AnimatedContent(
+                targetState = meetingSlot,
+                transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) using SizeTransform(clip = false) { _, _ -> resize } },
+                label = "meeting",
+            ) { slot ->
+                if (meeting != null) {
+                    when (slot) {
+                        MeetingSlot.PINNED -> PinnedMeeting(meeting, zone)
+                        MeetingSlot.CARD -> MeetingCard(
+                            meeting = meeting,
+                            counterpart = name,
+                            toAnswer = state.meetingToAnswer,
+                            acting = state.acting,
+                            zone = zone,
+                            onChange = actions.onChangeMeeting,
+                            onAccept = actions.onAcceptMeeting,
+                            onWithdraw = actions.onWithdrawMeeting,
+                            compact = compact,
+                            tight = keyboardSized,
+                        )
+                        MeetingSlot.NONE -> Unit
+                    }
+                }
             }
             ChatList(state, exchange, actions, zone, Modifier.weight(1f))
             BottomArea(
@@ -450,6 +485,8 @@ private fun BlockDialog(exchange: Exchange, name: String, onDismiss: () -> Unit,
     )
 }
 
+private enum class MeetingSlot { NONE, PINNED, CARD }
+
 /** 7.02: "+" is the only way in to the templates; whole rows, no chevrons (finding 32). */
 @Composable
 private fun TemplatesSheet(
@@ -489,9 +526,32 @@ private fun ChatList(state: ThreadUiState, exchange: Exchange, actions: ThreadAc
     val name = firstName(exchange.counterpart.name)
     val items = state.timeline.asReversed()
     val newestKey = items.firstOrNull()?.key
-    LaunchedEffect(newestKey) {
-        if (listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0)
+    val reduced = LocalReducedMotion.current
+    val newestBubbleKey = items.firstOrNull { it.isBubble }?.key
+    val seen = remember { mutableSetOf<String>() }
+    val enter = remember(newestBubbleKey, reduced) {
+        // Decide outside the lazy row: prefetch, disposal and confirmation must not consume or restart it.
+        if (!reduced && newestBubbleKey != null && newestBubbleKey !in seen &&
+            listState.firstVisibleItemIndex <= 1 && listState.layoutInfo.visibleItemsInfo.isNotEmpty()
+        ) Animatable(0f) else null
     }
+    SideEffect { items.filter { it.isBubble }.mapTo(seen) { it.key } }
+    LaunchedEffect(enter) {
+        if (enter != null) {
+            // Keep the reversed list pinned for the insertion. Otherwise the retained-key anchor starts
+            // the new row below the viewport and its short enter runs during the scroll back to it.
+            listState.requestScrollToItem(0)
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.key == newestBubbleKey } }.first { it }
+            enter.animateTo(1f, tween(150, easing = MinkaMotion.EaseOut))
+        }
+    }
+    LaunchedEffect(newestKey) {
+        if (enter == null && listState.firstVisibleItemIndex <= 1) {
+            if (reduced) listState.scrollToItem(0) else listState.animateScrollToItem(0)
+        }
+    }
+    val placement = minkaSpatialSpec<IntOffset>(fast = true)
+    val dayFade = minkaEffectsSpec<Float>()
     val showsEmpty = state.canCompose && items.none { it is ChatItem.Text || it is ChatItem.Outgoing }
     val pending = exchange.status == ExchangeStatus.PENDING && !state.withdrawing
     Box(modifier.fillMaxWidth()) {
@@ -508,13 +568,21 @@ private fun ChatList(state: ThreadUiState, exchange: Exchange, actions: ThreadAc
             if (endedWithListingsNote(exchange)) {
                 item(key = "listings-note", contentType = "note") { ListingsNote(exchange) }
             }
-            items(items, key = { it.key }, contentType = { it::class.simpleName }) { item ->
+            items(items, key = { it.key }, contentType = { if (it.isBubble) "bubble" else it::class.simpleName }) { item ->
+                val progress = if (item.key == newestBubbleKey) enter?.asState() else null
+                // A bubble's own layer handles the fade and rise together; lazy placement moves the other rows.
+                val motion = Modifier.animateItem(
+                    fadeInSpec = if (item is ChatItem.Day) dayFade else null,
+                    placementSpec = placement,
+                    fadeOutSpec = null,
+                )
                 when (item) {
                     is ChatItem.Day -> CenterPill(dayText(item.day, today))
-                    is ChatItem.Text -> TextBubble(item.message, item.mine, name, zone)
+                    is ChatItem.Text -> TextBubble(item.message, item.mine, name, zone, motion, progress)
                     is ChatItem.System -> SystemNotice(item.message, exchange)
                     ChatItem.Read -> ReadMarker()
-                    is ChatItem.Outgoing -> OutgoingBubble(item.message, actions.onRetrySend, actions.onDeleteFailed)
+                    is ChatItem.Outgoing ->
+                        OutgoingBubble(item.message, actions.onRetrySend, actions.onDeleteFailed, motion, progress)
                 }
             }
             if (showsEmpty && !pending) {
@@ -540,6 +608,8 @@ private fun ChatList(state: ThreadUiState, exchange: Exchange, actions: ThreadAc
         IncomingAnnouncement(items, name)
     }
 }
+
+private val ChatItem.isBubble: Boolean get() = this is ChatItem.Text || this is ChatItem.Outgoing
 
 /** A polite live region with the counterpart's newest message, so TalkBack reads what arrives (7.01). */
 @Composable

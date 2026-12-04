@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -68,6 +69,8 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaStickerTone
 import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBar
 import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBarSize
 import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
+import com.trinitybytes.minka.core.designsystem.motion.minkaEffectsSpec
+import com.trinitybytes.minka.core.designsystem.motion.minkaSpatialSpec
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
@@ -240,6 +243,7 @@ private fun ActiveTab(
             }
             items(section.exchanges, key = { it.id }, contentType = { "row" }) { exchange ->
                 ExchangeRow(
+                    modifier = rowMotion(),
                     exchange = exchange,
                     time = rowTime(exchange.updatedAt, now, zone),
                     filtered = filter != null,
@@ -282,6 +286,7 @@ private fun LazyListScope.historyRows(
 ) {
     items(exchanges, key = { "history-${it.id}" }, contentType = { "row" }) { exchange ->
         ExchangeRow(
+            modifier = rowMotion(),
             exchange = exchange,
             time = RowTime.Date(shortDate(exchange.updatedAt.atZone(zone).toLocalDate())),
             filtered = false,
@@ -292,6 +297,14 @@ private fun LazyListScope.historyRows(
         )
     }
 }
+
+/** Rows slide into place when the list changes (a new proposal, a state moving a row to another group). */
+@Composable
+private fun LazyItemScope.rowMotion(): Modifier = Modifier.animateItem(
+    fadeInSpec = minkaEffectsSpec(),
+    placementSpec = minkaSpatialSpec(),
+    fadeOutSpec = minkaEffectsSpec(),
+)
 
 private val ListBottomPadding = 88.dp
 

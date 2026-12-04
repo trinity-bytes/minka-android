@@ -18,8 +18,8 @@ sealed interface ChatItem {
         override val key get() = "day-$day"
     }
 
-    data class Text(val message: Message.Text, val mine: Boolean) : ChatItem {
-        override val key get() = message.id
+    data class Text(val message: Message.Text, val mine: Boolean, val localId: String? = null) : ChatItem {
+        override val key get() = localId?.let(::outgoingKey) ?: message.id
     }
 
     /** A centered notice; the acceptance is drawn as the reserved or accepted banner (6.08, 6.29). */
@@ -34,9 +34,11 @@ sealed interface ChatItem {
 
     /** A message on this device only: "Enviando" or "No enviado" (7.04). */
     data class Outgoing(val message: OutgoingMessage) : ChatItem {
-        override val key get() = "out-${message.localId}"
+        override val key get() = outgoingKey(message.localId)
     }
 }
+
+private fun outgoingKey(localId: String) = "out-$localId"
 
 /** Events the thread already shows elsewhere: the offered items (proposal) and the meeting card. */
 private val HiddenEvents = setOf(SystemEvent.PROPOSED, SystemEvent.MEETING_PROPOSED)
@@ -52,6 +54,7 @@ fun chatTimeline(
     viewer: ExchangeRole,
     counterpartReadAt: Instant?,
     zone: ZoneId,
+    localIdsByMessageId: Map<String, String> = emptyMap(),
 ): List<ChatItem> {
     val visible = messages.filter { it !is Message.System || it.event !in HiddenEvents }
     val lastMine = visible.lastOrNull { it is Message.Text && it.author == viewer }
@@ -65,7 +68,7 @@ fun chatTimeline(
             day = messageDay
         }
         items += when (message) {
-            is Message.Text -> ChatItem.Text(message, mine = message.author == viewer)
+            is Message.Text -> ChatItem.Text(message, mine = message.author == viewer, localId = localIdsByMessageId[message.id])
             is Message.System -> ChatItem.System(message)
         }
         if (read && message === lastMine) items += ChatItem.Read

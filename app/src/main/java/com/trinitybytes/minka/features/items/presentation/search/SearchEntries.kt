@@ -4,6 +4,7 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.trinitybytes.minka.core.designsystem.motion.NavMotion
 import com.trinitybytes.minka.features.items.presentation.detail.ListingDetailRoute
 import com.trinitybytes.minka.navigation.SearchTab
 import com.trinitybytes.minka.navigation.ShellNavigator
@@ -14,7 +15,7 @@ import com.trinitybytes.minka.navigation.ShellNavigator
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun EntryProviderScope<NavKey>.searchEntries(navigator: ShellNavigator) {
-    entry<SearchTab>(metadata = ListDetailSceneStrategy.listPane()) {
-        SearchScreen(onOpenListing = { id -> navigator.open(ListingDetailRoute(id)) })
+    entry<SearchTab>(metadata = ListDetailSceneStrategy.listPane() + NavMotion.stillListPane()) {
+        SearchScreen(onOpenListing = { listing -> navigator.open(ListingDetailRoute(listing.id, listing.cover)) })
     }
 }

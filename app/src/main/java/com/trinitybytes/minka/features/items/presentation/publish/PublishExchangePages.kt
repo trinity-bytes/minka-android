@@ -33,7 +33,6 @@ import com.trinitybytes.minka.features.items.presentation.component.labelRes
 @Composable
 internal fun WantsPage(state: PublishUiState, actions: PublishActions, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16)) {
-        StepProgress(PublishPage.Wants)
         PageTitle(stringResource(R.string.publish_wants_title))
         Text(
             text = stringResource(R.string.publish_wants_body),
@@ -66,7 +65,6 @@ internal fun WantsPage(state: PublishUiState, actions: PublishActions, modifier:
 internal fun LocationPage(state: PublishUiState, actions: PublishActions, modifier: Modifier = Modifier) {
     val draft = state.draft
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16)) {
-        StepProgress(PublishPage.Location)
         PageTitle(stringResource(R.string.publish_location_title))
         MinkaListGroup {
             MinkaListItem(

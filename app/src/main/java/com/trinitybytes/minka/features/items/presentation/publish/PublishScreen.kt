@@ -6,10 +6,20 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -44,7 +54,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +69,9 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaMessageEffect
 import com.trinitybytes.minka.core.designsystem.component.MinkaSnackbarHost
 import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
 import com.trinitybytes.minka.core.designsystem.component.isExpandedWidth
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
+import com.trinitybytes.minka.core.designsystem.motion.fadeThrough
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.DraftError
 import com.trinitybytes.minka.features.items.domain.MAX_PHOTOS
@@ -166,15 +181,30 @@ fun PublishContent(
         }
     }
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        when (state.phase) {
-            PublishPhase.Loading -> LoadingPage(actions)
-            PublishPhase.LoadFailed -> MinkaLoadErrorScreen(onBack = actions.onLeave, onRetry = actions.onRetryLoad)
-            PublishPhase.Editing -> EditingPage(state, actions, snackbarHostState)
-            PublishPhase.Publishing -> CenteredPage(snackbarHostState) {
-                PublishingPage(photoCount = state.draft.photos.size)
-            }
-            PublishPhase.Published -> CenteredPage(snackbarHostState) {
-                state.published?.let { PublishedPage(it, actions) }
+        val reduced = LocalReducedMotion.current
+        // Publishing -> Published is the one phase change worth a transition: a fade-through to the result.
+        // Every other phase change keeps the default (instant) swap.
+        AnimatedContent(
+            targetState = state.phase,
+            transitionSpec = {
+                if (initialState == PublishPhase.Publishing && targetState == PublishPhase.Published) {
+                    fadeThrough(reduced)
+                } else {
+                    EnterTransition.None togetherWith ExitTransition.None
+                }.using(null)
+            },
+            label = "publishPhase",
+        ) { phase ->
+            when (phase) {
+                PublishPhase.Loading -> LoadingPage(actions)
+                PublishPhase.LoadFailed -> MinkaLoadErrorScreen(onBack = actions.onLeave, onRetry = actions.onRetryLoad)
+                PublishPhase.Editing -> EditingPage(state, actions, snackbarHostState)
+                PublishPhase.Publishing -> CenteredPage(snackbarHostState) {
+                    PublishingPage(photoCount = state.draft.photos.size)
+                }
+                PublishPhase.Published -> CenteredPage(snackbarHostState) {
+                    state.published?.let { PublishedPage(it, actions) }
+                }
             }
         }
         if (state.phase == PublishPhase.Editing) PublishOverlays(state, actions)
@@ -290,11 +320,14 @@ private fun SinglePaneForm(state: PublishUiState, actions: PublishActions) {
                     .padding(start = MinkaSpacing.s16, end = MinkaSpacing.s16, top = MinkaSpacing.s8),
                 verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16),
             ) {
-                when (state.page) {
-                    PublishPage.Basics -> BasicsPage(state, actions)
-                    PublishPage.Wants -> WantsPage(state, actions)
-                    PublishPage.Location -> LocationPage(state, actions)
-                    PublishPage.Review -> ReviewPage(state.draft, actions)
+                StepProgress(state.page)
+                PageSwap(state.page) { page ->
+                    when (page) {
+                        PublishPage.Basics -> BasicsPage(state, actions)
+                        PublishPage.Wants -> WantsPage(state, actions)
+                        PublishPage.Location -> LocationPage(state, actions)
+                        PublishPage.Review -> ReviewPage(state.draft, actions)
+                    }
                 }
             }
             PublishActionBar(
@@ -311,7 +344,6 @@ private fun SinglePaneForm(state: PublishUiState, actions: PublishActions) {
 /** Step 1 on a narrow window: photo strip, helper text and the fields (Figma 5.01, 5.03, 5.05). */
 @Composable
 private fun BasicsPage(state: PublishUiState, actions: PublishActions) {
-    StepProgress(PublishPage.Basics)
     PageTitle(stringResource(R.string.publish_basics_title))
     PhotoStrip(
         photos = state.draft.photos,
@@ -342,16 +374,18 @@ private fun TwoPaneForm(state: PublishUiState, actions: PublishActions) {
                 .padding(top = MinkaSpacing.s8, bottom = MinkaSpacing.s16),
             verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
         ) {
-            if (state.page == PublishPage.Basics) {
-                PhotoGrid(
-                    photos = state.draft.photos,
-                    canAdd = state.canAddPhotos,
-                    error = DraftErrorPhoto in state.errors,
-                    actions = actions,
-                )
-                PhotoHint(hasPhotos = state.draft.photos.isNotEmpty(), error = DraftErrorPhoto in state.errors)
-            } else {
-                PreviewPane(state.draft)
+            PageSwap(state.page, spacing = MinkaSpacing.s8) { page ->
+                if (page == PublishPage.Basics) {
+                    PhotoGrid(
+                        photos = state.draft.photos,
+                        canAdd = state.canAddPhotos,
+                        error = DraftErrorPhoto in state.errors,
+                        actions = actions,
+                    )
+                    PhotoHint(hasPhotos = state.draft.photos.isNotEmpty(), error = DraftErrorPhoto in state.errors)
+                } else {
+                    PreviewPane(state.draft)
+                }
             }
         }
         Column(modifier = Modifier.widthIn(max = FormMaxWidth).weight(1f, fill = false)) {
@@ -362,13 +396,15 @@ private fun TwoPaneForm(state: PublishUiState, actions: PublishActions) {
                     .padding(top = MinkaSpacing.s8),
                 verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16),
             ) {
-                if (state.page == PublishPage.Basics) {
-                    StepProgress(PublishPage.Basics)
-                    PageTitle(stringResource(R.string.publish_basics_title))
-                    BasicsFields(state.draft, state.errors, actions)
-                    RequiredNote()
-                } else {
-                    ReviewPage(state.draft, actions, showPreview = false)
+                StepProgress(state.page)
+                PageSwap(state.page) { page ->
+                    if (page == PublishPage.Basics) {
+                        PageTitle(stringResource(R.string.publish_basics_title))
+                        BasicsFields(state.draft, state.errors, actions)
+                        RequiredNote()
+                    } else {
+                        ReviewPage(state.draft, actions, showPreview = false)
+                    }
                 }
             }
             PublishActionBar(
@@ -384,3 +420,42 @@ private fun TwoPaneForm(state: PublishUiState, actions: PublishActions) {
 
 private val PaneMaxWidth = 420.dp
 private val DraftErrorPhoto = DraftError.PHOTO_REQUIRED
+
+/**
+ * Swaps the content of a form page with a directional shared-axis X: forward (a later page) enters from the end
+ * and leaves toward the start, back does the reverse. The container keeps its place; only its content travels.
+ * Reduced motion cross-fades with no travel.
+ */
+@Composable
+private fun PageSwap(
+    page: PublishPage,
+    modifier: Modifier = Modifier,
+    spacing: Dp = MinkaSpacing.s16,
+    content: @Composable ColumnScope.(PublishPage) -> Unit,
+) {
+    val reduced = LocalReducedMotion.current
+    val travel = with(LocalDensity.current) { PageTravel.roundToPx() }
+    AnimatedContent(
+        targetState = page,
+        modifier = modifier,
+        transitionSpec = {
+            val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+            val enterFade = fadeIn(tween(MinkaMotion.EnterMs, delayMillis = PageExitFadeMs, easing = MinkaMotion.EaseOut))
+            val exitFade = fadeOut(tween(PageExitFadeMs, easing = MinkaMotion.EaseOut))
+            if (reduced) {
+                (fadeIn(tween(PageExitFadeMs)) togetherWith fadeOut(tween(PageExitFadeMs)))
+            } else {
+                (
+                    slideInHorizontally(tween(MinkaMotion.EnterMs, easing = MinkaMotion.EaseOut)) { direction * travel } + enterFade togetherWith
+                        slideOutHorizontally(tween(MinkaMotion.ExitMs, easing = MinkaMotion.EaseOut)) { -direction * travel } + exitFade
+                    )
+            }.using(null)
+        },
+        label = "publishPage",
+    ) { target ->
+        Column(verticalArrangement = Arrangement.spacedBy(spacing)) { content(target) }
+    }
+}
+
+private val PageTravel = 30.dp
+private const val PageExitFadeMs = 90

@@ -29,6 +29,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.Category
+import com.trinitybytes.minka.features.items.domain.Listing
+import com.trinitybytes.minka.core.designsystem.motion.StateCrossfade
 import com.trinitybytes.minka.navigation.LocalOpenListingId
 import com.trinitybytes.minka.navigation.LocalShellExpanded
 import com.trinitybytes.minka.navigation.LocalSearchFocusRequest
@@ -56,7 +58,7 @@ internal class SearchActions(
  */
 @Composable
 fun SearchScreen(
-    onOpenListing: (String) -> Unit,
+    onOpenListing: (Listing) -> Unit,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -96,7 +98,7 @@ fun SearchScreen(
 internal fun SearchContent(
     state: SearchUiState,
     actions: SearchActions,
-    onOpenListing: (String) -> Unit,
+    onOpenListing: (Listing) -> Unit,
     focusRequest: Int = 0,
     expanded: Boolean = false,
 ) {
@@ -182,7 +184,7 @@ private fun ResultsContent(
     state: SearchUiState,
     actions: SearchActions,
     selectedId: String?,
-    onOpenListing: (String) -> Unit,
+    onOpenListing: (Listing) -> Unit,
     bottomPadding: Dp,
 ) {
     Column(
@@ -190,15 +192,26 @@ private fun ResultsContent(
         verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s12),
     ) {
         FilterChips(state.filters, actions.onOpenFilters)
-        when {
-            state.loading -> ResultsSkeleton()
-            state.error != null -> SearchErrorState(state.error, actions.onRetry)
-            state.results.isEmpty() -> EmptyResults(
-                text = state.text.trim(),
-                hasFilters = state.filters.activeCount > 0,
-                onRemoveFilters = actions.onRemoveFilters,
-            )
-            else -> ResultsList(state.results, selectedId, onOpenListing, bottomPadding)
+        val phase = when {
+            state.loading -> ResultsPhase.Loading
+            state.error != null -> ResultsPhase.Error
+            state.results.isEmpty() -> ResultsPhase.Empty
+            else -> ResultsPhase.List
+        }
+        StateCrossfade(phase, Modifier.fillMaxSize(), label = "searchResults") {
+            when (it) {
+                ResultsPhase.Loading -> ResultsSkeleton()
+                ResultsPhase.Error -> state.error?.let { error -> SearchErrorState(error, actions.onRetry) }
+                ResultsPhase.Empty -> EmptyResults(
+                    text = state.text.trim(),
+                    hasFilters = state.filters.activeCount > 0,
+                    onRemoveFilters = actions.onRemoveFilters,
+                )
+                ResultsPhase.List -> ResultsList(state.results, selectedId, onOpenListing, bottomPadding)
+            }
         }
     }
 }
+
+/** What the results area shows; the cross-fade runs when this changes, not when the results do. */
+private enum class ResultsPhase { Loading, Error, Empty, List }

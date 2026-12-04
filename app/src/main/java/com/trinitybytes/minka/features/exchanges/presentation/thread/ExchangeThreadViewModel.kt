@@ -261,7 +261,7 @@ class ExchangeThreadViewModel @AssistedInject constructor(
                 is Outcome.Success -> local.update { current ->
                     current.copy(
                         outgoing = current.outgoing.filterNot { it.localId == message.localId },
-                        sent = current.sent + result.value,
+                        sent = current.sent + (message.localId to result.value),
                     )
                 }
                 is Outcome.Failure -> {
@@ -422,7 +422,10 @@ class ExchangeThreadViewModel @AssistedInject constructor(
             acting = local.acting,
             draft = local.draft,
             timeline = thread?.let {
-                chatTimeline(it.messages, local.outgoing, it.exchange.viewerRole, it.counterpartReadAt, zone)
+                chatTimeline(
+                    it.messages, local.outgoing, it.exchange.viewerRole, it.counterpartReadAt, zone,
+                    localIdsByMessageId = local.sent.entries.associate { (localId, message) -> message.id to localId },
+                )
             }.orEmpty(),
             suggestions = exchange?.let { chatSuggestions(it, today, zone, local.draft) }.orEmpty(),
             templates = exchange?.let { chatTemplates(it, today, zone) }.orEmpty(),
@@ -438,7 +441,7 @@ class ExchangeThreadViewModel @AssistedInject constructor(
     private fun withLocalChanges(thread: ExchangeThread, local: Local): ExchangeThread {
         var exchange = thread.exchange.overlay(local.changed)
         val known = thread.messages.mapTo(HashSet()) { it.id }
-        var messages = thread.messages + local.sent.filter { it.id !in known }
+        var messages = thread.messages + local.sent.values.filter { it.id !in known }
         if (local.withdrawing) {
             exchange = exchange.copy(status = ExchangeStatus.WITHDRAWN)
             messages = messages + Message.System(
@@ -458,8 +461,8 @@ class ExchangeThreadViewModel @AssistedInject constructor(
         val acting: Boolean = false,
         /** The exchange as the last action returned it, shown until a poll brings a newer one. */
         val changed: Exchange? = null,
-        /** Messages the server accepted that a poll has not brought yet. */
-        val sent: List<Message.Text> = emptyList(),
+        /** Keeps each locally sent row keyed to its original ID, even after a poll knows about it. */
+        val sent: Map<String, Message.Text> = emptyMap(),
         val outgoing: List<OutgoingMessage> = emptyList(),
         val draft: String = "",
         val withdrawing: Boolean = false,

@@ -1,5 +1,8 @@
 package com.trinitybytes.minka.features.items.presentation.publish
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -35,29 +39,41 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaButtonStyle
 import com.trinitybytes.minka.core.designsystem.component.MinkaFilterChip
 import com.trinitybytes.minka.core.designsystem.component.MinkaTextField
 import com.trinitybytes.minka.core.designsystem.component.MinkaWavyProgress
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
+import com.trinitybytes.minka.core.designsystem.motion.tabularNumerals
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.Condition
 import com.trinitybytes.minka.features.items.domain.DraftError
 import com.trinitybytes.minka.features.items.domain.ListingDraft
+import com.trinitybytes.minka.core.designsystem.motion.StateCrossfade
 import com.trinitybytes.minka.features.items.presentation.component.labelRes
 
 /** The wavy progress and "Paso N de 3 · …" label that open every page of the form (Figma 5.01–5.08). */
 @Composable
 internal fun StepProgress(page: PublishPage, modifier: Modifier = Modifier) {
-    val name = stringResource(
-        when (page.step) {
-            1 -> R.string.publish_step_basics
-            2 -> R.string.publish_step_exchange
-            else -> R.string.publish_step_review
-        },
+    // The bar fills toward the new step while the page below travels; the label cross-fades with it.
+    val progress by animateFloatAsState(
+        targetValue = page.step.toFloat() / PUBLISH_STEPS,
+        animationSpec = if (LocalReducedMotion.current) snap() else tween(MinkaMotion.EnterMs, easing = MinkaMotion.EaseOut),
+        label = "stepProgress",
     )
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
-        MinkaWavyProgress(progress = page.step.toFloat() / PUBLISH_STEPS)
-        Text(
-            text = stringResource(R.string.publish_step, page.step, PUBLISH_STEPS, name),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        MinkaWavyProgress(progress = progress)
+        StateCrossfade(page.step, label = "stepLabel") { step ->
+            val name = stringResource(
+                when (step) {
+                    1 -> R.string.publish_step_basics
+                    2 -> R.string.publish_step_exchange
+                    else -> R.string.publish_step_review
+                },
+            )
+            Text(
+                text = stringResource(R.string.publish_step, step, PUBLISH_STEPS, name),
+                style = MaterialTheme.typography.labelMedium.tabularNumerals(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

@@ -1,6 +1,12 @@
 package com.trinitybytes.minka.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,9 +27,12 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -33,11 +42,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.component.MinkaAdaptiveBox
@@ -45,6 +57,12 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaNavigationBar
 import com.trinitybytes.minka.core.designsystem.component.MinkaNavigationItem
 import com.trinitybytes.minka.core.designsystem.component.MinkaNavigationRail
 import com.trinitybytes.minka.core.designsystem.component.isExpandedWidth
+import com.trinitybytes.minka.core.designsystem.motion.LocalMinkaSharedScope
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
+import com.trinitybytes.minka.core.designsystem.motion.MinkaSharedScope
+import com.trinitybytes.minka.core.designsystem.motion.minkaEffectsSpec
+import com.trinitybytes.minka.core.designsystem.motion.rememberNavTransitions
 import com.trinitybytes.minka.features.exchanges.presentation.ExchangeThreadRoute
 import com.trinitybytes.minka.features.exchanges.presentation.exchangesEntries
 import com.trinitybytes.minka.features.items.presentation.detail.ListingDetailRoute
@@ -52,6 +70,7 @@ import com.trinitybytes.minka.features.items.presentation.detail.detailEntries
 import com.trinitybytes.minka.features.items.presentation.home.homeEntries
 import com.trinitybytes.minka.features.items.presentation.search.searchEntries
 import com.trinitybytes.minka.features.profile.presentation.profileEntries
+import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -131,7 +150,7 @@ private enum class Tab(val root: NavKey, val label: Int, val icon: ImageVector) 
  * composed without Hilt. [exchangesBadge] is the number of exchanges that need the viewer (D7): an M3 badge on
  * the Intercambios destination of the bar and the rail.
  */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun MinkaShell(
     onPublish: () -> Unit = {},
@@ -197,10 +216,11 @@ fun MinkaShell(
             profileEntries(navigator)
         }
     }
-    val homeEntries = decorated(home, provider)
-    val searchEntries = decorated(search, provider)
-    val exchangesEntries = decorated(exchanges, provider)
-    val profileEntries = decorated(profile, provider)
+    val sharedDecorator = remember { sharedPhotoDecorator() }
+    val homeEntries = decorated(home, provider, sharedDecorator)
+    val searchEntries = decorated(search, provider, sharedDecorator)
+    val exchangesEntries = decorated(exchanges, provider, sharedDecorator)
+    val profileEntries = decorated(profile, provider, sharedDecorator)
     val entries = when (selected) {
         Tab.Home -> homeEntries
         Tab.Search -> searchEntries
@@ -217,6 +237,14 @@ fun MinkaShell(
     }
     val openListingId = currentStack.filterIsInstance<ListingDetailRoute>().lastOrNull()?.listingId
     val openExchangeId = exchanges.filterIsInstance<ExchangeThreadRoute>().lastOrNull()?.exchangeId
+    // The content swaps wholesale when the tab changes, so it fades through instead of playing a push: the
+    // transition itself asks which tab each of its two scenes belongs to, so the answer lasts as long as it runs.
+    val tabEntries = mapOf(
+        Tab.Home to homeEntries,
+        Tab.Search to searchEntries,
+        Tab.Exchanges to exchangesEntries,
+        Tab.Profile to profileEntries,
+    )
     BackHandler(enabled = currentStack.size > 1 || selected != Tab.Home, onBack = back)
     val items = Tab.entries.map { tab ->
         MinkaNavigationItem(
@@ -236,16 +264,28 @@ fun MinkaShell(
             if (expanded) {
                 MinkaNavigationRail(items = items, header = { PublishFab(onPublish) })
             }
-            val chrome = shellChrome(
-                isRoot = currentStack.size <= 1,
-                homeRoot = selected == Tab.Home,
-                homeScrolled = homeScrolled,
-                expanded = expanded,
+            val chrome = rememberSettledChrome(
+                shellChrome(
+                    isRoot = currentStack.size <= 1,
+                    homeRoot = selected == Tab.Home,
+                    homeScrolled = homeScrolled,
+                    expanded = expanded,
+                ),
             )
             Scaffold(
-                bottomBar = { if (chrome.showNavigationBar) MinkaNavigationBar(items) },
+                bottomBar = {
+                    AnimatedVisibility(
+                        visible = chrome.showNavigationBar,
+                        enter = fadeIn(minkaEffectsSpec()),
+                        exit = ExitTransition.None,
+                    ) { MinkaNavigationBar(items) }
+                },
                 floatingActionButton = {
-                    if (chrome.publish != PublishAction.Hidden) {
+                    AnimatedVisibility(
+                        visible = chrome.publish != PublishAction.Hidden,
+                        enter = fadeIn(minkaEffectsSpec()),
+                        exit = ExitTransition.None,
+                    ) {
                         PublishFab(onPublish, extended = chrome.publish == PublishAction.Extended)
                     }
                 },
@@ -258,14 +298,28 @@ fun MinkaShell(
                     LocalOpenExchangeId provides openExchangeId.takeIf { expanded },
                     LocalExchangesRequest provides exchangesRequest,
                 ) {
-                    NavDisplay(
-                        entries = entries,
+                    val transitions = rememberNavTransitions<NavKey>(
+                        panes = expanded && selected in PaneTabs,
+                        isTabSwitch = { initial, target -> tabSwitch(tabEntries, initial, target) },
+                    )
+                    // Hosts the shared listing photo (compact only: the decorator hands out no scope in panes).
+                    SharedTransitionLayout(
                         // Consumed, so a screen that pads for the system bars or the keyboard itself does not
                         // add the bars the scaffold already kept clear (the gap above the keyboard in 7.01).
                         modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-                        onBack = back,
-                        sceneStrategies = listOf(rememberListDetailSceneStrategy<NavKey>()),
-                    )
+                    ) {
+                        CompositionLocalProvider(LocalShellSharedTransition provides this) {
+                            NavDisplay(
+                                entries = entries,
+                                onBack = back,
+                                sceneStrategies = listOf(rememberListDetailSceneStrategy<NavKey>()),
+                                sharedTransitionScope = this@SharedTransitionLayout,
+                                transitionSpec = transitions.transition,
+                                popTransitionSpec = transitions.popTransition,
+                                predictivePopTransitionSpec = transitions.predictivePopTransition,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -275,15 +329,76 @@ fun MinkaShell(
 /** Tabs whose root is a list pane, so their detail entries show beside it at expanded widths. */
 private val PaneTabs = setOf(Tab.Search, Tab.Exchanges)
 
+/**
+ * True when the two scenes of a transition belong to different tabs, told by the entry instances each tab
+ * decorates (not by key, which two tabs may share, such as the same listing opened from Inicio and from Buscar).
+ * A scene outside every tab counts as no switch.
+ */
+internal fun <K, T : Any> tabSwitch(tabEntries: Map<K, List<NavEntry<T>>>, initial: Scene<T>, target: Scene<T>): Boolean {
+    fun tabOf(scene: Scene<T>): K? = tabEntries.entries.firstOrNull { (_, entries) ->
+        scene.entries.any { shown -> entries.any { it === shown } }
+    }?.key
+    val from = tabOf(initial)
+    val to = tabOf(target)
+    return from != null && to != null && from != to
+}
+
+/**
+ * The chrome to draw: a bar or action that comes back (after a screen pops, or on another tab) waits for the
+ * screen transition to settle and then fades in, instead of popping in over the leaving screen; whatever goes
+ * away goes at once. With reduced motion it follows [target] immediately.
+ */
+@Composable
+private fun rememberSettledChrome(target: ShellChrome): ShellChrome {
+    val reduced = LocalReducedMotion.current
+    var shown by remember { mutableStateOf(target) }
+    LaunchedEffect(target, reduced) {
+        val held = ShellChrome(
+            showNavigationBar = target.showNavigationBar && shown.showNavigationBar,
+            publish = if (shown.publish == PublishAction.Hidden) PublishAction.Hidden else target.publish,
+        )
+        if (reduced || held == target) {
+            shown = target
+        } else {
+            shown = held
+            delay(MinkaMotion.EnterMs.toLong())
+            shown = target
+        }
+    }
+    return shown
+}
+
+/** The shell's [SharedTransitionScope], for [sharedPhotoDecorator]; null outside the shell. */
+private val LocalShellSharedTransition = compositionLocalOf<SharedTransitionScope?> { null }
+
+/**
+ * Gives every entry the scope its listing photo needs for a shared element ([LocalMinkaSharedScope]): the shell's
+ * transition layout plus the entry's own animated-content scope. Expanded layouts get none, so panes never share
+ * elements (the photo shared element is for compact widths only).
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+private fun sharedPhotoDecorator(): NavEntryDecorator<NavKey> = NavEntryDecorator { entry ->
+    val transition = LocalShellSharedTransition.current
+    val visibility = LocalNavAnimatedContentScope.current
+    val scope = if (transition == null || LocalShellExpanded.current || LocalDetailInPane.current) {
+        null
+    } else {
+        remember(transition, visibility) { MinkaSharedScope(transition, visibility) }
+    }
+    CompositionLocalProvider(LocalMinkaSharedScope provides scope) { entry.Content() }
+}
+
 @Composable
 private fun decorated(
     stack: List<NavKey>,
     provider: (NavKey) -> NavEntry<NavKey>,
+    sharedDecorator: NavEntryDecorator<NavKey>,
 ): List<NavEntry<NavKey>> = rememberDecoratedNavEntries(
     backStack = stack,
     entryDecorators = listOf(
         rememberSaveableStateHolderNavEntryDecorator(),
         rememberViewModelStoreNavEntryDecorator(),
+        sharedDecorator,
     ),
     entryProvider = provider,
 )
