@@ -99,7 +99,7 @@ internal fun ListingEntity.toDomain(): Listing? {
         title = title,
         category = enumOrNull<Category>(category) ?: return null,
         condition = enumOrNull<Condition>(condition) ?: return null,
-        wants = wants.map { enumOrNull<Category>(it) ?: return null },
+        wants = wants.mapNotNull { enumOrNull<Category>(it) }.takeIf { it.isNotEmpty() } ?: return null,
         district = district,
         status = enumOrNull<ListingStatus>(status) ?: return null,
         owner = OwnerSummary(
