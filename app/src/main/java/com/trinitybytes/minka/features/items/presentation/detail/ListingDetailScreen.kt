@@ -3,6 +3,7 @@ package com.trinitybytes.minka.features.items.presentation.detail
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +54,8 @@ import com.trinitybytes.minka.core.designsystem.component.ObserveAsEvents
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.features.items.domain.Listing
+import com.trinitybytes.minka.core.designsystem.motion.LocalMinkaSharedScope
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
 import com.trinitybytes.minka.core.designsystem.motion.StateCrossfade
 import java.time.Instant
 import kotlinx.coroutines.launch
@@ -154,7 +157,8 @@ fun ListingDetailContent(
         val windowWidth = LocalWindowInfo.current.containerDpSize.width
         val asPane = windowWidth >= ExpandedWidthBreakpoint && maxWidth < TwoPaneMinWidth
         val onBack = actions.onBack.takeUnless { asPane }
-        StateCrossfade(state.phase, Modifier.fillMaxSize(), label = "detailPhase") { phase ->
+        val phase = state.phase.heldWhileCoverFlies(coverPhoto != null && sharedPhotoKey != null)
+        StateCrossfade(phase, Modifier.fillMaxSize(), label = "detailPhase") { phase ->
             when (phase) {
                 DetailPhase.Loading -> DetailSkeleton(onBack, coverPhoto = coverPhoto, sharedPhotoKey = sharedPhotoKey)
                 DetailPhase.Unavailable -> DetailUnavailable(onBack, actions.onFindSimilar)
@@ -176,6 +180,19 @@ fun ListingDetailContent(
         )
         if (state.confirmingDelete) DeleteDialog(actions)
     }
+}
+
+/**
+ * A load that lands while the cover photo is still flying keeps the skeleton on screen (it holds the cover's only
+ * registration) and cross-fades to the loaded detail once the shared transition settles.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun DetailPhase.heldWhileCoverFlies(hasSharedCover: Boolean): DetailPhase {
+    val startedLoading = remember { this == DetailPhase.Loading }
+    val flying = LocalMinkaSharedScope.current?.transition?.isTransitionActive == true
+    val held = this == DetailPhase.Loaded && hasSharedCover && startedLoading && flying && !LocalReducedMotion.current
+    return if (held) DetailPhase.Loading else this
 }
 
 @Composable
