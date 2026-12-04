@@ -56,7 +56,15 @@ class ListingEntityMappingTest {
     @Test fun `a row with an unknown stored enum is skipped instead of throwing`() {
         assertNull(entity(category = "GONE_CATEGORY").toDomain())
         assertNull(entity(condition = "GONE_CONDITION").toDomain())
-        assertNull(entity(wants = listOf("BOOKS", "GONE_CATEGORY")).toDomain())
         assertNull(entity(status = "GONE_STATUS").toDomain())
+    }
+
+    @Test fun `unknown wants do not hide recognized wants`() {
+        val listing = entity(wants = listOf("BOOKS", "GONE_CATEGORY", "TOOLS")).toDomain()
+        assertEquals(listOf(Category.BOOKS, Category.TOOLS), listing?.wants)
+    }
+
+    @Test fun `a row with only unknown wants is skipped`() {
+        assertNull(entity(wants = listOf("GONE_CATEGORY")).toDomain())
     }
 }

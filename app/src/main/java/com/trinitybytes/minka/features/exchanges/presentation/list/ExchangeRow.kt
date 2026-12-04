@@ -1,6 +1,5 @@
 package com.trinitybytes.minka.features.exchanges.presentation.list
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,9 +35,8 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaBadge
 import com.trinitybytes.minka.core.designsystem.component.MinkaBadgeTone
 import com.trinitybytes.minka.core.designsystem.component.MinkaButton
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonStyle
-import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
 import com.trinitybytes.minka.core.designsystem.motion.minkaPressScale
-import com.trinitybytes.minka.core.designsystem.motion.minkaSpatialSpec
+import com.trinitybytes.minka.core.designsystem.motion.rememberOneShotSettle
 import com.trinitybytes.minka.core.designsystem.motion.tabularNumerals
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
@@ -191,11 +188,8 @@ private fun ExchangeRowAction(
  */
 @Composable
 private fun UnreadCount(count: Int, pop: Boolean) {
-    val reducedMotion = LocalReducedMotion.current
     val description = pluralStringResource(R.plurals.exchanges_unread, count, count)
-    val enter = remember { Animatable(if (pop && !reducedMotion) 0f else 1f) }
-    val spec = minkaSpatialSpec<Float>(fast = true)
-    LaunchedEffect(Unit) { if (enter.value < 1f) enter.animateTo(1f, spec) }
+    val enter = rememberOneShotSettle(play = pop)
     Box(
         Modifier
             .graphicsLayer {

@@ -1,6 +1,5 @@
 package com.trinitybytes.minka.features.exchanges.presentation.components
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -21,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -39,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
 import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
-import com.trinitybytes.minka.core.designsystem.motion.minkaSpatialSpec
+import com.trinitybytes.minka.core.designsystem.motion.rememberOneShotSettle
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 
 /** From 150 % text the four labels no longer fit their columns: the stepper becomes one line (E3). */
@@ -179,10 +177,7 @@ private fun Indicator(done: Boolean, current: Boolean) {
 
 @Composable
 private fun DoneIndicator(pop: Boolean) {
-    val animate = pop && !LocalReducedMotion.current
-    val scale = remember { Animatable(if (animate) CheckStartScale else 1f) }
-    val spec = minkaSpatialSpec<Float>(fast = true)
-    LaunchedEffect(Unit) { if (scale.value < 1f) scale.animateTo(1f, spec) }
+    val scale = rememberOneShotSettle(play = pop, initialValue = CheckStartScale)
     Box(
         Modifier
             .size(16.dp)

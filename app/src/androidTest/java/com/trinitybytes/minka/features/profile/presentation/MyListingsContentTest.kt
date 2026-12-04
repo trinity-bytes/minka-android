@@ -136,6 +136,19 @@ class MyListingsContentTest {
         compose.runOnIdle { assertEquals("a", opened) }
     }
 
+    @Test fun failedTabOffersRetryWithoutHidingTheOtherTabs() {
+        var retries = 0
+        show(
+            MyListingsUiState(loading = false, failures = mapOf(MyListingsFilter.ACTIVE to com.trinitybytes.minka.core.presentation.LoadFailure.Unexpected)),
+            MyListingsActions(onRefresh = { retries++ }),
+        )
+        compose.onNodeWithText("No pudimos cargar esta lista").assertIsDisplayed()
+        compose.onNodeWithText("Activas").assertIsSelected()
+        compose.onNodeWithText("Borradores").assertIsDisplayed()
+        compose.onNodeWithText("Reintentar").performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+    }
+
     @Test fun emptyDraftsExplainWhereDraftsComeFrom() {
         show(MyListingsUiState(loading = false, filter = MyListingsFilter.DRAFTS))
         compose.onNodeWithText("No tienes borradores").assertIsDisplayed()

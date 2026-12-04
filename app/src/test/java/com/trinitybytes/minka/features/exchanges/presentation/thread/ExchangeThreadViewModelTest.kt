@@ -31,9 +31,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -63,6 +68,34 @@ class ExchangeThreadViewModelTest {
     private val clock = MutableClock(Instant.parse("2026-12-05T15:30:00Z"))
     private val kennedy = SafePoint("kennedy", "Parque Kennedy", "Miraflores", "Av. Larco 1", "8:00–20:00")
 
+    @Test fun `a throwing undo send restores the proposal without failing sibling work`() = runTest(dispatcher) {
+        val unhandled = mutableListOf<Throwable>()
+        val scope = CoroutineScope(dispatcher + SupervisorJob() + CoroutineExceptionHandler { _, error ->
+            unhandled += error
+        })
+        try {
+            val send = CompletableDeferred<Unit>()
+            repository.exchanges += exchange("ex", viewerRole = ExchangeRole.PROPOSER)
+            repository.withdrawGate = send
+            val model = started(appScope = scope)
+            val events = eventsOf(model)
+            model.withdraw()
+            runCurrent()
+            assertTrue(model.state.value.withdrawing)
+            advanceTimeBy(WITHDRAW_UNDO_WINDOW.inWholeMilliseconds + 1)
+            val sibling = scope.async { delay(1); true }
+            send.completeExceptionally(IllegalStateException("session read failed"))
+            runCurrent()
+            assertFalse(model.state.value.withdrawing)
+            assertTrue(model.state.value.canWithdraw)
+            assertEquals(listOf(ThreadEvent.ActionFailed), events)
+            assertTrue(sibling.await())
+            assertTrue(unhandled.isEmpty())
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
 
     @After fun tearDown() = Dispatchers.resetMain()
@@ -71,6 +104,7 @@ class ExchangeThreadViewModelTest {
         id: String,
         handle: SavedStateHandle = SavedStateHandle(),
         chatDrafts: ChatDrafts = drafts,
+        appScope: CoroutineScope = CoroutineScope(dispatcher),
     ) = ExchangeThreadViewModel(
         ExchangeThreadRoute(id),
         ObserveExchangeThread(repository),
@@ -88,15 +122,16 @@ class ExchangeThreadViewModelTest {
         chatDrafts,
         clock,
         lima,
-        CoroutineScope(dispatcher),
+        appScope,
     )
 
     private fun TestScope.started(
         id: String = "ex",
         handle: SavedStateHandle = SavedStateHandle(),
         chatDrafts: ChatDrafts = drafts,
+        appScope: CoroutineScope = CoroutineScope(dispatcher),
     ): ExchangeThreadViewModel {
-        val model = model(id, handle, chatDrafts)
+        val model = model(id, handle, chatDrafts, appScope)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
         runCurrent()
         return model

@@ -11,26 +11,36 @@ import kotlinx.coroutines.launch
  * outlive the screen, so leaving the screen never loses it: [flush] sends it at once. Once the request has begun
  * [undo] refuses, and the request is never cancelled. Starting another action sends a waiting one first.
  */
-class UndoWindow(private val scope: CoroutineScope, private val window: Duration) {
+class UndoWindow internal constructor(
+    private val scope: CoroutineScope,
+    private val window: Duration,
+    // Test seam for a timer that resumed just before another action takes the slot.
+    private val beforeExpiryClaim: () -> Unit,
+) {
+    constructor(scope: CoroutineScope, window: Duration) : this(scope, window, {})
+
     private var waiting: Job? = null
-    private var action: (suspend () -> Unit)? = null
+    private class Pending(val send: suspend () -> Unit)
+    private var pending: Pending? = null
 
     /** Sends [action] when the window ends, unless [undo] comes first. */
     @Synchronized
     fun start(action: suspend () -> Unit) {
         flush()
-        this.action = action
+        val candidate = Pending(action)
+        pending = candidate
         waiting = scope.launch {
             delay(window)
-            claim()?.invoke()
+            beforeExpiryClaim()
+            claim(candidate)?.invoke()
         }
     }
 
     /** Takes the waiting action back. False when nothing waits any more: it was sent, or is being sent. */
     @Synchronized
     fun undo(): Boolean {
-        if (action == null) return false
-        action = null
+        if (pending == null) return false
+        pending = null
         waiting?.cancel()
         waiting = null
         return true
@@ -39,18 +49,19 @@ class UndoWindow(private val scope: CoroutineScope, private val window: Duration
     /** Sends a waiting action now, for when the screen goes away. */
     @Synchronized
     fun flush() {
-        val pending = action ?: return
-        action = null
+        val candidate = pending ?: return
+        pending = null
         waiting?.cancel()
         waiting = null
-        scope.launch { pending() }
+        scope.launch { candidate.send() }
     }
 
     @Synchronized
-    private fun claim(): (suspend () -> Unit)? {
-        val pending = action
-        action = null
+    private fun claim(candidate: Pending): (suspend () -> Unit)? {
+        // Cancellation cannot stop a timer that has already resumed and is waiting for the monitor.
+        if (pending !== candidate) return null
+        pending = null
         waiting = null
-        return pending
+        return candidate.send
     }
 }

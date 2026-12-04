@@ -41,13 +41,17 @@ data class MyListingsUiState(
     val drafts: List<SavedDraft> = emptyList(),
     /** Something shown comes from the device cache, or a refresh failed for lack of network. */
     val offline: Boolean = false,
-    /** Nothing could be loaded: why; the screen shows the full error state. */
-    val failure: LoadFailure? = null,
+    /** Tabs that never loaded and whose last request failed: why; each shows its own error state. */
+    val failures: Map<MyListingsFilter, LoadFailure> = emptyMap(),
+    /** Tabs that have loaded at least once, even empty: a later failed refresh keeps their data. */
+    val loaded: Set<MyListingsFilter> = emptySet(),
     /** The listing the expanded detail pane manages. */
     val selectedId: String? = null,
     /** The listing or draft waiting for the confirmation dialog of 4.08. */
     val pendingDelete: String? = null,
 ) {
+    /** Why the selected tab has nothing to show, or null. */
+    val failure: LoadFailure? get() = failures[filter]
     val error: Boolean get() = failure != null
 }
 
@@ -95,7 +99,7 @@ class MyListingsViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            mutableState.update { it.copy(loading = it.error, failure = null) }
+            mutableState.update { it.copy(loading = it.error, failures = it.failures - it.filter) }
             load()
         }
     }
@@ -141,28 +145,29 @@ class MyListingsViewModel @Inject constructor(
         paused: ItemsOutcome<Loaded<List<Listing>>>,
         drafts: ItemsOutcome<List<SavedDraft>>,
     ) {
-        val failures = listOf(active, paused, drafts).filterIsInstance<Outcome.Failure<ItemsError>>()
+        val outcomes = mapOf(
+            MyListingsFilter.ACTIVE to active,
+            MyListingsFilter.PAUSED to paused,
+            MyListingsFilter.DRAFTS to drafts,
+        )
+        val failed = outcomes.filterValues { it is Outcome.Failure }
         val cached = listOf(active, paused).any { it is Outcome.Success && it.value.fromCache }
         mutableState.update { state ->
+            val loaded = state.loaded + outcomes.filterValues { it is Outcome.Success }.keys
             state.copy(
                 loading = false,
                 active = (active as? Outcome.Success)?.value?.value ?: state.active,
                 paused = (paused as? Outcome.Success)?.value?.value ?: state.paused,
                 drafts = (drafts as? Outcome.Success)?.value ?: state.drafts,
-                offline = cached || failures.any { it.error == ItemsError.Offline },
-                failure = failures.takeIf { it.size == FILTERS_LOADED }?.loadFailure(),
+                loaded = loaded,
+                offline = cached || failed.values.any { (it as Outcome.Failure<ItemsError>).error == ItemsError.Offline },
+                failures = failed.filterKeys { it !in loaded }
+                    .mapValues { (it.value as Outcome.Failure<ItemsError>).error.toLoadFailure() },
             )
         }
     }
 
-    /** Why none of the three loads worked: offline if any of them was, otherwise the first reason. */
-    private fun List<Outcome.Failure<ItemsError>>.loadFailure(): LoadFailure {
-        val reasons = map { it.error.toLoadFailure() }
-        return if (LoadFailure.Offline in reasons) LoadFailure.Offline else reasons.first()
-    }
-
     private companion object {
         const val FILTER_KEY = "my_listings_filter"
-        const val FILTERS_LOADED = 3
     }
 }

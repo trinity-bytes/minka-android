@@ -1,7 +1,22 @@
 package com.trinitybytes.minka.features.items.presentation.detail
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -11,6 +26,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.trinitybytes.minka.core.designsystem.motion.LocalMinkaSharedScope
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.MinkaSharedScope
+import com.trinitybytes.minka.core.designsystem.motion.minkaSharedPhoto
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.features.exchanges.presentation.exchange
@@ -21,6 +40,7 @@ import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.domain.OwnerSummary
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,6 +89,52 @@ class ListingDetailScreenTest {
         show(DetailUiState(phase = DetailPhase.Loading))
 
         compose.onAllNodesWithTag("detail-cover").assertCountEquals(0)
+    }
+
+    @OptIn(ExperimentalSharedTransitionApi::class)
+    @Test
+    fun aFastLoadDuringThePushKeepsOneDestinationCover() {
+        var pushed by mutableStateOf(false)
+        var detail by mutableStateOf(DetailUiState())
+        var sharedScope: SharedTransitionScope? = null
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            MinkaTheme {
+                CompositionLocalProvider(LocalReducedMotion provides false) {
+                    SharedTransitionLayout {
+                        val shared = this
+                        SideEffect { sharedScope = shared }
+                        AnimatedContent(pushed, label = "test push") { shown ->
+                            CompositionLocalProvider(LocalMinkaSharedScope provides MinkaSharedScope(shared, this)) {
+                                if (shown) {
+                                    ListingDetailContent(
+                                        detail, DetailActions(), SnackbarHostState(), now,
+                                        coverPhoto = "none", sharedPhotoKey = "photo-l1",
+                                    )
+                                } else {
+                                    Box(Modifier.size(80.dp).minkaSharedPhoto("photo-l1"))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val destinationCover = hasTestTag("detail-cover") or hasContentDescription("Foto 1 de 1")
+        compose.mainClock.advanceTimeBy(100)
+        compose.runOnUiThread { pushed = true }
+        compose.mainClock.advanceTimeBy(64)
+        compose.onAllNodes(destinationCover, useUnmergedTree = true).assertCountEquals(1)
+        val loadingCover = compose.onNode(destinationCover, useUnmergedTree = true).fetchSemanticsNode().id
+        compose.runOnUiThread {
+            assertTrue(checkNotNull(sharedScope).isTransitionActive)
+            detail = loaded(owner = false)
+        }
+        compose.mainClock.advanceTimeBy(64)
+        compose.onAllNodes(destinationCover, useUnmergedTree = true).assertCountEquals(1)
+        assertEquals(loadingCover, compose.onNode(destinationCover, useUnmergedTree = true).fetchSemanticsNode().id)
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithContentDescription("Foto 1 de 1").assertIsDisplayed()
     }
 
     private fun loaded(

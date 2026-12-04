@@ -115,7 +115,7 @@ private fun PagerDots(pagerState: PagerState, count: Int, modifier: Modifier = M
             .clearAndSetSemantics {},
         horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s4),
     ) {
-        val position = if (reduced) pagerState.currentPage.toFloat() else pagerState.currentPage + pagerState.currentPageOffsetFraction
+        val position = if (reduced) pagerState.settledPage.toFloat() else pagerState.currentPage + pagerState.currentPageOffsetFraction
         repeat(count) { index ->
             val closeness = (1f - abs(position - index)).coerceIn(0f, 1f)
             Box(

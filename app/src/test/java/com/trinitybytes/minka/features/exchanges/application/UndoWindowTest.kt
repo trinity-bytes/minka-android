@@ -73,6 +73,25 @@ class UndoWindowTest {
         assertFalse(undoWindow.undo())
     }
 
+    @Test fun `an expired timer cannot claim a replacement installed before it takes the slot`() = runTest {
+        val sent = mutableListOf<String>()
+        lateinit var undoWindow: UndoWindow
+        var replaced = false
+        undoWindow = UndoWindow(CoroutineScope(StandardTestDispatcher(testScheduler)), window) {
+            if (!replaced) {
+                replaced = true
+                undoWindow.start { sent += "replacement" }
+            }
+        }
+        undoWindow.start { sent += "original" }
+        advanceTimeBy(window.inWholeMilliseconds)
+        runCurrent()
+        assertEquals(listOf("original"), sent)
+        assertTrue(undoWindow.undo())
+        advanceTimeBy(window.inWholeMilliseconds + 1)
+        assertEquals(listOf("original"), sent)
+    }
+
     @Test fun `starting another action sends the waiting one first`() = runTest {
         val sent = mutableListOf<String>()
         val undoWindow = undoWindow()
