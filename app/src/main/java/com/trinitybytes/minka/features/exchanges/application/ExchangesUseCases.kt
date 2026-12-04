@@ -47,10 +47,14 @@ class ObserveExchanges @Inject constructor(private val repository: ExchangesRepo
     }
 }
 
-/** How many exchanges need the viewer, for the M3 badge on Intercambios (D7), polled every [every]. */
+/**
+ * How many exchanges need the viewer, for the M3 badge on Intercambios (D7), polled every [every]. Like the list,
+ * each fetch first sends the closes confirmed offline, so the count does not wait on a screen that is not open.
+ */
 class ObserveNeedsActionCount @Inject constructor(private val repository: ExchangesRepository) {
     operator fun invoke(every: Duration = EXCHANGES_POLL_INTERVAL): Flow<ExchangesOutcome<Int>> = flow {
         while (true) {
+            repository.syncPendingCloses()
             emit(repository.exchanges().map { it.value.needsActionCount() })
             delay(every)
         }

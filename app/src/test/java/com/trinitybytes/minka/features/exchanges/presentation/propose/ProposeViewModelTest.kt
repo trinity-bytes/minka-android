@@ -3,8 +3,10 @@ package com.trinitybytes.minka.features.exchanges.presentation.propose
 import androidx.lifecycle.SavedStateHandle
 import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
+import com.trinitybytes.minka.features.exchanges.application.LoadProposalContext
 import com.trinitybytes.minka.features.exchanges.application.ProposeExchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
+import com.trinitybytes.minka.features.exchanges.domain.isOfferable
 import com.trinitybytes.minka.features.exchanges.presentation.FakeExchangesRepository
 import com.trinitybytes.minka.features.exchanges.presentation.ProposeRoute
 import com.trinitybytes.minka.features.items.application.GetListingDetail
@@ -53,8 +55,7 @@ class ProposeViewModelTest {
     private fun TestScope.loaded(): Pair<ProposeViewModel, MutableList<ProposeEvent>> {
         val model = ProposeViewModel(
             ProposeRoute("bike"),
-            GetListingDetail(items),
-            GetMyListings(items),
+            LoadProposalContext(GetListingDetail(items), GetMyListings(items)),
             ProposeExchange(exchanges),
             handle,
         )
@@ -207,7 +208,7 @@ class ProposeViewModelTest {
 }
 
 /** The items calls 6.01 makes: the requested listing and the viewer's listings by status. */
-private class ProposeItems : ItemsRepository {
+internal class ProposeItems : ItemsRepository {
     val mine = mutableListOf<Listing>()
     var failure: ItemsError? = null
 

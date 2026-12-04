@@ -214,6 +214,32 @@ data class Exchange(
         else -> false
     }
 
+    /** 6.07: the owner answers a pending proposal with "Rechazar" or "Aceptar". */
+    val canAnswer: Boolean get() = viewerRole == ExchangeRole.OWNER && status == ExchangeStatus.PENDING && !isBlocked
+
+    /** 6.31: the proposer may withdraw the proposal while it is pending. */
+    val canWithdraw: Boolean get() = viewerRole == ExchangeRole.PROPOSER && status == ExchangeStatus.PENDING && !isBlocked
+
+    /** 6.39: "Cancelar intercambio" once accepted and until it completes (finding 13). */
+    val canCancel: Boolean get() = status.isCoordinating
+
+    /** 6.10: the counterpart's meeting proposal, which the viewer may accept or change. */
+    val canAnswerMeeting: Boolean
+        get() = hasProposedMeeting && meeting?.proposedBy != viewerRole
+
+    /** 6.34: the viewer's own meeting proposal, waiting for the counterpart. */
+    val isMeetingWaiting: Boolean
+        get() = hasProposedMeeting && meeting?.proposedBy == viewerRole
+
+    private val hasProposedMeeting: Boolean
+        get() = status == ExchangeStatus.COORDINATING && !isBlocked && meeting?.state == MeetingState.PROPOSED
+
+    /** 6.37: the accepted meeting is pinned and "Cerrar el intercambio" is the primary action. */
+    val isMeetingFixed: Boolean get() = canClose && !isBlocked
+
+    /** The close (6.12–6.15) can run: the meeting is fixed or the first confirmation is in. */
+    val canClose: Boolean get() = status == ExchangeStatus.MEETING_FIXED || status == ExchangeStatus.CLOSING
+
     val group: ExchangeGroup get() = when {
         status == ExchangeStatus.COMPLETED && !viewerRated && !isBlocked -> ExchangeGroup.TO_RATE
         status.isFinal -> ExchangeGroup.HISTORY

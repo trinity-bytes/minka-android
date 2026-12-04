@@ -48,4 +48,11 @@ class ExchangesBadgeViewModelTest {
         advanceTimeBy(5_001)
         assertEquals(1, model.count.value)
     }
+
+    @Test fun `each poll first sends the closes confirmed offline, like the list and the thread`() = runTest(dispatcher) {
+        val model = ExchangesBadgeViewModel(ObserveNeedsActionCount(repository))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.count.collect {} }
+        runCurrent()
+        assertEquals(listOf("syncPendingCloses", "exchanges"), repository.calls)
+    }
 }
