@@ -4,6 +4,7 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.trinitybytes.minka.core.designsystem.motion.NavMotion
 import com.trinitybytes.minka.features.exchanges.presentation.ExchangeThreadRoute
 import com.trinitybytes.minka.features.exchanges.presentation.ProposeRoute
 import com.trinitybytes.minka.features.profile.presentation.OwnerProfileRoute
@@ -18,7 +19,7 @@ data class ListingDetailRoute(val listingId: String) : NavKey
 /** Detail destinations contributed to the signed-in shell (Figma flow 04). */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun EntryProviderScope<NavKey>.detailEntries(navigator: ShellNavigator) {
-    entry<ListingDetailRoute>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+    entry<ListingDetailRoute>(metadata = ListDetailSceneStrategy.detailPane() + NavMotion.crossFadingDetailPane()) { key ->
         ListingDetailScreen(
             route = key,
             onBack = navigator::back,

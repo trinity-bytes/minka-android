@@ -14,6 +14,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.trinitybytes.minka.core.designsystem.motion.NavMotion
+import com.trinitybytes.minka.core.designsystem.motion.rememberNavTransitions
 import com.trinitybytes.minka.features.auth.presentation.PasswordRecoveryScreen
 import com.trinitybytes.minka.features.auth.presentation.RegisterScreen
 import com.trinitybytes.minka.features.auth.presentation.SignInScreen
@@ -94,9 +96,15 @@ data class PublishRoute(val draftId: String? = null) : NavKey
 @Composable
 fun MinkaNavHost(launch: SplashUiState) {
     val stack = rememberNavBackStack(SplashRoute)
+    // Push and pop for the auth and setup flows; screens that ask for it (Welcome, Verify, Todo listo, Inicio,
+    // Publicar) override the relation through their entry metadata.
+    val transitions = rememberNavTransitions<NavKey>()
     NavDisplay(
         backStack = stack,
         onBack = { stack.pop() },
+        transitionSpec = transitions.transition,
+        popTransitionSpec = transitions.popTransition,
+        predictivePopTransitionSpec = transitions.predictivePopTransition,
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
@@ -109,7 +117,8 @@ fun MinkaNavHost(launch: SplashUiState) {
                     }
                 }
             }
-            entry<WelcomeRoute> {
+            // First screen after the splash: nothing to travel from, so it fades in.
+            entry<WelcomeRoute>(metadata = NavMotion.completion()) {
                 WelcomeScreen(
                     onCreateAccount = dropUnlessResumed { stack.add(RegisterRoute) },
                     onSignIn = dropUnlessResumed { stack.add(SignInRoute()) },
@@ -164,7 +173,7 @@ private fun EntryProviderScope<NavKey>.authEntries(stack: NavBackStack<NavKey>) 
             },
         )
     }
-    entry<VerifyCodeRoute> { key ->
+    entry<VerifyCodeRoute>(metadata = NavMotion.completion()) { key ->
         val viewModel = hiltViewModel<VerifyCodeViewModel, VerifyCodeViewModel.Factory>(
             creationCallback = { it.create(key) },
         )
@@ -196,7 +205,7 @@ private fun EntryProviderScope<NavKey>.setupEntries(stack: NavBackStack<NavKey>)
     entry<NotificationsRoute> {
         NotificationsScreen(onDone = { stack.advanceFrom(SetupStep.Notifications) })
     }
-    entry<AllSetRoute> {
+    entry<AllSetRoute>(metadata = NavMotion.completion()) {
         AllSetScreen(onGoHome = { stack.advanceFrom(SetupStep.AllSet) })
     }
 }
@@ -209,7 +218,7 @@ private fun EntryProviderScope<NavKey>.shellEntries(
     onResumeDraft: (String) -> Unit,
     onClose: () -> Unit,
 ) {
-    entry<HomeRoute> {
+    entry<HomeRoute>(metadata = NavMotion.completion()) {
         val badge = hiltViewModel<ExchangesBadgeViewModel>()
         val count by badge.count.collectAsStateWithLifecycle()
         MinkaShell(onPublish = onPublish, onResumeDraft = onResumeDraft, exchangesBadge = count)
@@ -219,7 +228,7 @@ private fun EntryProviderScope<NavKey>.shellEntries(
 
 private fun EntryProviderScope<NavKey>.publishEntries(onClose: () -> Unit) {
     // There is no listing detail yet, so "Ver publicación" leaves the flow like the close icon does.
-    entry<PublishRoute> { key ->
+    entry<PublishRoute>(metadata = NavMotion.modal()) { key ->
         PublishScreen(route = key, onClose = onClose, onViewListing = { onClose() })
     }
 }
