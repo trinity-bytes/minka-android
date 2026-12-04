@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -156,7 +156,7 @@ internal fun Completed(exchange: Exchange, name: String, actions: ClosingActions
                     .testTag(SuccessCheckTag),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = MinkaTheme.colors.onBrand)
+                Icon(Icons.Rounded.Eco, contentDescription = null, tint = MinkaTheme.colors.onBrand)
             }
             exchange.meeting?.let { meeting ->
                 MinkaSticker(
