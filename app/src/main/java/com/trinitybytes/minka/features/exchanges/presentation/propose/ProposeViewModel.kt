@@ -4,22 +4,19 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trinitybytes.minka.core.domain.Outcome
+import com.trinitybytes.minka.features.exchanges.application.LoadProposalContext
 import com.trinitybytes.minka.features.exchanges.application.ProposeExchange
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
+import com.trinitybytes.minka.features.exchanges.domain.isOfferable
 import com.trinitybytes.minka.features.exchanges.presentation.ProposalSentRoute
 import com.trinitybytes.minka.features.exchanges.presentation.ProposeRoute
 import com.trinitybytes.minka.features.exchanges.presentation.TradeSide
-import com.trinitybytes.minka.features.items.application.GetListingDetail
-import com.trinitybytes.minka.features.items.application.GetMyListings
-import com.trinitybytes.minka.features.items.domain.ItemsError
 import com.trinitybytes.minka.features.items.domain.Listing
-import com.trinitybytes.minka.features.items.domain.ListingStatus
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,8 +71,7 @@ sealed interface ProposeEvent {
 @HiltViewModel(assistedFactory = ProposeViewModel.Factory::class)
 class ProposeViewModel @AssistedInject constructor(
     @Assisted private val route: ProposeRoute,
-    private val getListingDetail: GetListingDetail,
-    private val getMyListings: GetMyListings,
+    private val loadProposalContext: LoadProposalContext,
     private val proposeExchange: ProposeExchange,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -107,25 +103,21 @@ class ProposeViewModel @AssistedInject constructor(
 
     private fun load() {
         viewModelScope.launch {
-            val listing = async { getListingDetail(route.listingId) }
-            val lists = OFFERABLE_ORDER.map { status -> async { getMyListings(status) } }
-            val detail = listing.await()
-            val mine = lists.map { it.await() }
-            val failure = (listOf(detail) + mine).filterIsInstance<Outcome.Failure<ItemsError>>().firstOrNull()
-            if (failure != null || detail !is Outcome.Success) {
-                mutableState.update {
-                    it.copy(loading = false, failed = true, offline = failure?.error == ItemsError.Offline)
+            when (val result = loadProposalContext(route.listingId)) {
+                is Outcome.Failure -> mutableState.update {
+                    it.copy(loading = false, failed = true, offline = result.error == ExchangesError.Offline)
                 }
-                return@launch
-            }
-            val listings = mine.flatMap { (it as Outcome.Success).value.value }
-            mutableState.update { current ->
-                current.copy(
-                    loading = false,
-                    listing = detail.value.value,
-                    mine = listings,
-                    selected = current.selected.filter { id -> listings.any { it.id == id && it.isOfferable } },
-                )
+                is Outcome.Success -> {
+                    val (listing, listings) = result.value
+                    mutableState.update { current ->
+                        current.copy(
+                            loading = false,
+                            listing = listing,
+                            mine = listings,
+                            selected = current.selected.filter { id -> listings.any { it.id == id && it.isOfferable } },
+                        )
+                    }
+                }
             }
         }
     }
@@ -199,11 +191,7 @@ class ProposeViewModel @AssistedInject constructor(
     )
 
     private companion object {
-        val OFFERABLE_ORDER = listOf(ListingStatus.ACTIVE, ListingStatus.RESERVED, ListingStatus.PAUSED)
         const val KEY_SELECTED = "selected"
         const val KEY_MESSAGE = "message"
     }
 }
-
-/** Only an active listing can be offered; reserved and paused ones show disabled with their status (28). */
-val Listing.isOfferable: Boolean get() = status == ListingStatus.ACTIVE

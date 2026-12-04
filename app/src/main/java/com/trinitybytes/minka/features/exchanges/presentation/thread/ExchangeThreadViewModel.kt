@@ -3,6 +3,7 @@ package com.trinitybytes.minka.features.exchanges.presentation.thread
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.trinitybytes.minka.core.coroutines.ApplicationScope
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.features.exchanges.application.AcceptMeeting
 import com.trinitybytes.minka.features.exchanges.application.AcceptProposal
@@ -14,6 +15,7 @@ import com.trinitybytes.minka.features.exchanges.application.ObserveExchangeThre
 import com.trinitybytes.minka.features.exchanges.application.ProposeMeeting
 import com.trinitybytes.minka.features.exchanges.application.SendExchangeMessage
 import com.trinitybytes.minka.features.exchanges.application.UnblockPerson
+import com.trinitybytes.minka.features.exchanges.application.UndoWindow
 import com.trinitybytes.minka.features.exchanges.application.WithdrawMeeting
 import com.trinitybytes.minka.features.exchanges.application.WithdrawProposal
 import com.trinitybytes.minka.features.exchanges.domain.ContactData
@@ -32,6 +34,9 @@ import com.trinitybytes.minka.features.exchanges.domain.SafePoint
 import com.trinitybytes.minka.features.exchanges.domain.SystemEvent
 import com.trinitybytes.minka.features.exchanges.domain.openingHours
 import com.trinitybytes.minka.features.exchanges.presentation.ExchangeThreadRoute
+import com.trinitybytes.minka.features.exchanges.presentation.Polled
+import com.trinitybytes.minka.features.exchanges.presentation.overlay
+import com.trinitybytes.minka.features.exchanges.presentation.polled
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -44,20 +49,13 @@ import java.time.ZonedDateTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -94,9 +92,7 @@ data class ThreadUiState(
     val exchange: Exchange? get() = thread?.exchange
 
     /** 6.07: the owner answers a pending proposal with "Rechazar" or "Aceptar". */
-    val canAnswer: Boolean get() = exchange?.let {
-        it.viewerRole == ExchangeRole.OWNER && it.status == ExchangeStatus.PENDING && !it.isBlocked
-    } == true
+    val canAnswer: Boolean get() = exchange?.canAnswer == true
 
     /** The composer shows from the proposal on (D6) until the exchange ends or someone blocks (D8). */
     val canCompose: Boolean get() = exchange?.isReadOnly == false && !withdrawing
@@ -105,29 +101,19 @@ data class ThreadUiState(
     val canSend: Boolean get() = canCompose && draft.isNotBlank()
 
     /** 6.31: the proposer's overflow offers "Retirar propuesta" while it is pending. */
-    val canWithdraw: Boolean get() = exchange?.let {
-        it.viewerRole == ExchangeRole.PROPOSER && it.status == ExchangeStatus.PENDING && !it.isBlocked
-    } == true && !withdrawing
+    val canWithdraw: Boolean get() = exchange?.canWithdraw == true && !withdrawing
 
     /** 6.39: "Cancelar intercambio" once accepted and until it completes (finding 13). */
-    val canCancel: Boolean get() = exchange?.status?.isCoordinating == true
+    val canCancel: Boolean get() = exchange?.canCancel == true
 
     /** 6.10: the counterpart's meeting proposal, which the viewer may accept or change. */
-    val meetingToAnswer: Boolean get() = exchange?.let {
-        it.status == ExchangeStatus.COORDINATING && !it.isBlocked && it.meeting?.state == MeetingState.PROPOSED &&
-            it.meeting.proposedBy != it.viewerRole
-    } == true
+    val meetingToAnswer: Boolean get() = exchange?.canAnswerMeeting == true
 
     /** 6.34: the viewer's own meeting proposal, waiting for the counterpart. */
-    val meetingWaiting: Boolean get() = exchange?.let {
-        it.status == ExchangeStatus.COORDINATING && !it.isBlocked && it.meeting?.state == MeetingState.PROPOSED &&
-            it.meeting.proposedBy == it.viewerRole
-    } == true
+    val meetingWaiting: Boolean get() = exchange?.isMeetingWaiting == true
 
     /** 6.37: the accepted meeting is pinned and "Cerrar el intercambio" is the primary action. */
-    val meetingFixed: Boolean get() = exchange?.let {
-        (it.status == ExchangeStatus.MEETING_FIXED || it.status == ExchangeStatus.CLOSING) && !it.isBlocked
-    } == true
+    val meetingFixed: Boolean get() = exchange?.isMeetingFixed == true
 
     /** The safe point the planner works with. */
     val plannerPoint: SafePoint? get() = planner?.pointId?.let { id -> safePoints?.firstOrNull { it.id == id } }
@@ -154,7 +140,6 @@ sealed interface ThreadEvent {
  * the use cases, this only keeps what the screen shows meanwhile.
  */
 @Suppress("TooManyFunctions", "LongParameterList")
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = ExchangeThreadViewModel.Factory::class)
 class ExchangeThreadViewModel @AssistedInject constructor(
     @Assisted private val route: ExchangeThreadRoute,
@@ -173,6 +158,7 @@ class ExchangeThreadViewModel @AssistedInject constructor(
     private val drafts: ChatDrafts,
     private val clock: Clock,
     private val zone: ZoneId,
+    @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -183,28 +169,10 @@ class ExchangeThreadViewModel @AssistedInject constructor(
     private val id get() = route.exchangeId
     private val retries = MutableStateFlow(0)
     private val local = MutableStateFlow(Local(draft = saved.get<String>(DRAFT_KEY) ?: drafts[route.exchangeId]))
-    private var remoteSeq = 0
     private var nextLocalId = 0
-    private var withdrawJob: Job? = null
+    private val withdrawWindow = UndoWindow(appScope, WITHDRAW_UNDO_WINDOW)
 
-    private val remote = retries
-        .flatMapLatest { observeThread(id) }
-        .scan(Remote()) { previous, result ->
-            when (result) {
-                is Outcome.Success -> Remote(
-                    seq = previous.seq + 1,
-                    loading = false,
-                    thread = result.value.value,
-                    offline = result.value.fromCache,
-                )
-                is Outcome.Failure -> previous.copy(
-                    seq = previous.seq + 1,
-                    loading = false,
-                    offline = previous.thread != null && result.error == ExchangesError.Offline,
-                    error = result.error.takeIf { previous.thread == null },
-                )
-            }.also { remoteSeq = it.seq }
-        }
+    private val remote = retries.polled { observeThread(id) }
 
     val state: StateFlow<ThreadUiState> = combine(remote, local, ::present)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ThreadUiState())
@@ -225,24 +193,19 @@ class ExchangeThreadViewModel @AssistedInject constructor(
     fun withdraw() {
         if (!state.value.canWithdraw || local.value.acting) return
         local.update { it.copy(withdrawing = true) }
-        withdrawJob = viewModelScope.launch {
-            delay(WITHDRAW_UNDO_WINDOW)
-            sendWithdrawal()
-        }
+        withdrawWindow.start(::sendWithdrawal)
     }
 
-    /** 6.32 "Deshacer": nothing was sent, so the proposal is simply pending again. */
+    /** 6.32 "Deshacer": nothing was sent, so the proposal is simply pending again; too late once it is on its way. */
     fun undoWithdraw() {
-        withdrawJob?.cancel()
-        withdrawJob = null
-        local.update { it.copy(withdrawing = false) }
+        if (withdrawWindow.undo()) local.update { it.copy(withdrawing = false) }
     }
 
+    /** Failures need no event once the screen is gone: the next poll shows what the server has. */
     private suspend fun sendWithdrawal() {
-        withdrawJob = null
         when (val result = withdrawProposal(id)) {
             is Outcome.Success -> local.update {
-                it.copy(withdrawing = false, changed = result.value, changedAt = remoteSeq)
+                it.copy(withdrawing = false, changed = result.value)
             }
             is Outcome.Failure -> {
                 local.update { it.copy(withdrawing = false) }
@@ -257,9 +220,14 @@ class ExchangeThreadViewModel @AssistedInject constructor(
     // region Chat
 
     fun onDraftChange(text: String) {
+        keepDraft(text)
+        local.update { it.copy(draft = text) }
+    }
+
+    /** The one place a draft is kept: per exchange across threads, and in the saved state across process death. */
+    private fun keepDraft(text: String) {
         drafts[id] = text
         saved[DRAFT_KEY] = text
-        local.update { it.copy(draft = text) }
     }
 
     /** Sends the draft; it shows as "Enviando" until the server has it, then as "No enviado" if it failed (7.04). */
@@ -267,8 +235,7 @@ class ExchangeThreadViewModel @AssistedInject constructor(
         val text = local.value.draft.trim()
         if (text.isEmpty() || !state.value.canCompose) return
         val message = OutgoingMessage("local-${nextLocalId++}", text, DeliveryState.SENDING)
-        drafts[id] = ""
-        saved[DRAFT_KEY] = ""
+        keepDraft("")
         local.update { it.copy(draft = "", outgoing = it.outgoing + message) }
         deliver(message)
     }
@@ -426,7 +393,7 @@ class ExchangeThreadViewModel @AssistedInject constructor(
 
     private suspend fun handle(result: ExchangesOutcome<Exchange>) {
         when (result) {
-            is Outcome.Success -> local.update { it.copy(changed = result.value, changedAt = remoteSeq) }
+            is Outcome.Success -> local.update { it.copy(changed = result.value) }
             is Outcome.Failure -> mutableEvents.send(ThreadEvent.ActionFailed)
         }
         retry()
@@ -442,9 +409,9 @@ class ExchangeThreadViewModel @AssistedInject constructor(
         }
     }
 
-    private fun present(remote: Remote, local: Local): ThreadUiState {
+    private fun present(remote: Polled<ExchangeThread>, local: Local): ThreadUiState {
         val now = clock.instant().atZone(zone)
-        val thread = remote.thread?.let { withLocalChanges(it, remote.seq, local) }
+        val thread = remote.value?.let { withLocalChanges(it, local) }
         val exchange = thread?.exchange
         val today = now.toLocalDate()
         return ThreadUiState(
@@ -468,8 +435,8 @@ class ExchangeThreadViewModel @AssistedInject constructor(
     }
 
     /** The thread as the server sent it, plus what this screen did since the last poll. */
-    private fun withLocalChanges(thread: ExchangeThread, seq: Int, local: Local): ExchangeThread {
-        var exchange = local.changed?.takeIf { local.changedAt == seq && it.id == thread.exchange.id } ?: thread.exchange
+    private fun withLocalChanges(thread: ExchangeThread, local: Local): ExchangeThread {
+        var exchange = thread.exchange.overlay(local.changed)
         val known = thread.messages.mapTo(HashSet()) { it.id }
         var messages = thread.messages + local.sent.filter { it.id !in known }
         if (local.withdrawing) {
@@ -484,27 +451,13 @@ class ExchangeThreadViewModel @AssistedInject constructor(
         return thread.copy(exchange = exchange, messages = messages)
     }
 
-    /** Leaving within the undo window does not undo: the withdrawal is sent anyway. */
-    override fun onCleared() {
-        // viewModelScope, and with it the undo timer, is already cancelled here.
-        if (local.value.withdrawing) {
-            CoroutineScope(Dispatchers.Main + NonCancellable).launch { withdrawProposal(id) }
-        }
-    }
-
-    private data class Remote(
-        val seq: Int = 0,
-        val loading: Boolean = true,
-        val thread: ExchangeThread? = null,
-        val offline: Boolean = false,
-        val error: ExchangesError? = null,
-    )
+    /** Leaving within the undo window does not undo: the withdrawal is sent anyway, by the application scope. */
+    override fun onCleared() = withdrawWindow.flush()
 
     private data class Local(
         val acting: Boolean = false,
-        /** The exchange as the last action returned it, shown until the next poll ([changedAt]) replaces it. */
+        /** The exchange as the last action returned it, shown until a poll brings a newer one. */
         val changed: Exchange? = null,
-        val changedAt: Int = -1,
         /** Messages the server accepted that a poll has not brought yet. */
         val sent: List<Message.Text> = emptyList(),
         val outgoing: List<OutgoingMessage> = emptyList(),

@@ -85,6 +85,7 @@ import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
 import com.trinitybytes.minka.features.exchanges.domain.MeetingState
 import com.trinitybytes.minka.features.exchanges.presentation.ExchangeThreadRoute
+import com.trinitybytes.minka.features.exchanges.presentation.closing.ClosingSheet
 import com.trinitybytes.minka.features.exchanges.presentation.components.ExchangeThreadHeader
 import com.trinitybytes.minka.features.exchanges.presentation.components.firstName
 import com.trinitybytes.minka.features.exchanges.presentation.components.inSentence

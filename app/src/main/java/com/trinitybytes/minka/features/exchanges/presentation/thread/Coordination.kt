@@ -32,8 +32,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
@@ -77,7 +75,6 @@ import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.core.designsystem.theme.minkaShadow
 import com.trinitybytes.minka.features.exchanges.domain.Meeting
-import com.trinitybytes.minka.features.exchanges.domain.OpeningHours
 import com.trinitybytes.minka.features.exchanges.domain.SafePoint
 import com.trinitybytes.minka.features.exchanges.domain.openingHours
 import com.trinitybytes.minka.features.exchanges.presentation.components.PeruLocale
@@ -87,36 +84,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-private val ShortMeeting: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE H:mm", PeruLocale)
-private val LongMeeting: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM, H:mm", PeruLocale)
 private val ChipDay: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d", PeruLocale)
-private val Hour: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm", PeruLocale)
-
-private fun String.clean() = replace(".", "")
-
-private fun String.capitalized() = replaceFirstChar { it.titlecase(PeruLocale) }
-
-/** "sáb 10:00" (6.10 card). */
-fun shortMeeting(at: ZonedDateTime): String = ShortMeeting.format(at).clean()
-
-/** "sáb 5 dic, 10:00" (6.35 button, 6.37 pinned, capitalized there). */
-fun longMeeting(at: ZonedDateTime): String = LongMeeting.format(at).clean()
-
-/** "8:00–20:00" back from the parsed hours, or the catalog text. */
-private fun SafePoint.hoursRange(): Pair<String, String>? = (openingHours as? OpeningHours.Daily)?.let {
-    Hour.format(it.opens) to Hour.format(it.closes)
-}
-
-/** "Parque Kennedy abre de 8:00 a 20:00." (6.35, 6.36). */
-@Composable
-private fun openingText(point: SafePoint): String {
-    val range = point.hoursRange()
-    return when {
-        range != null -> stringResource(R.string.when_opens, point.name, range.first, range.second)
-        point.openingHours == OpeningHours.AlwaysOpen -> stringResource(R.string.when_opens_always, point.name)
-        else -> point.hours
-    }
-}
 
 /**
  * 6.10 and 6.34 (finding 23): the card names who proposes; only the recipient sees "Cambiar" / "Aceptar",
@@ -644,26 +612,5 @@ private fun OtherTimeDialog(
                 }
             }
         }
-    }
-}
-
-/** 6.38: "Cerrar el intercambio" offers the three ways in to closing (T4 builds the screens). */
-@Composable
-fun ClosingSheet(
-    counterpart: String,
-    onDismiss: () -> Unit,
-    onShowCode: () -> Unit,
-    onScan: () -> Unit,
-    onType: () -> Unit,
-) {
-    MinkaBottomSheet(title = stringResource(R.string.close_sheet_title), onDismiss = onDismiss) {
-        Text(
-            stringResource(R.string.close_sheet_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        SheetRow(Icons.Rounded.QrCode2, stringResource(R.string.close_show_code), stringResource(R.string.close_show_code_body, counterpart), onShowCode)
-        SheetRow(Icons.Rounded.QrCodeScanner, stringResource(R.string.close_scan, counterpart), stringResource(R.string.close_scan_body), onScan)
-        SheetRow(Icons.Rounded.Keyboard, stringResource(R.string.close_type), stringResource(R.string.close_type_body, counterpart), onType)
     }
 }

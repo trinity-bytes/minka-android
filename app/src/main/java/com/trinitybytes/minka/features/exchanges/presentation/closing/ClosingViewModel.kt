@@ -17,20 +17,19 @@ import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesOutcome
 import com.trinitybytes.minka.features.exchanges.domain.LocalCloseState
+import com.trinitybytes.minka.features.exchanges.presentation.overlay
+import com.trinitybytes.minka.features.exchanges.presentation.polled
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -90,6 +89,8 @@ data class ClosingUiState(
     val error: ExchangesError? = null,
     /** The viewer's own code (6.12), once loaded. */
     val code: ClosingCode? = null,
+    /** The code could not be loaded: 6.12 offers "Reintentar" instead of waiting for it. */
+    val codeFailed: Boolean = false,
     /** The four characters typed after "MNK-TR-" (6.14). */
     val typed: String = "",
     /** "Este código no coincide" (6.43), or an incomplete code. */
@@ -132,9 +133,6 @@ data class ClosingUiState(
 fun cleanTypedCode(text: String): String =
     text.uppercase().filter { it in ClosingCodes.ALPHABET }.take(ClosingCodes.LENGTH)
 
-private val Exchange.canClose: Boolean
-    get() = status == ExchangeStatus.MEETING_FIXED || status == ExchangeStatus.CLOSING
-
 sealed interface ClosingEvent {
     /** "Todavía no": back to the thread without confirming (finding 24). */
     data object Back : ClosingEvent
@@ -153,7 +151,6 @@ data class ClosingRoute(val exchangeId: String, val mode: ClosingMode) : NavKey
  * Closing an exchange (6.12–6.15, 6.41–6.48). A code read or typed is never sent until the viewer confirms the
  * trade summary (double confirmation); the thread is polled so 6.12 and 6.44 move on when the other person acts.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = ClosingViewModel.Factory::class)
 class ClosingViewModel @AssistedInject constructor(
     @Assisted private val route: ClosingRoute,
@@ -174,28 +171,17 @@ class ClosingViewModel @AssistedInject constructor(
         Local(mode = route.mode, scanRequest = if (route.mode == ClosingMode.SCAN) 1 else 0),
     )
 
-    private val remote = retries
-        .flatMapLatest { observeThread(id) }
-        .scan(Remote()) { previous, result ->
-            when (result) {
-                is Outcome.Success -> Remote(loading = false, exchange = result.value.value.exchange)
-                is Outcome.Failure -> previous.copy(loading = false, error = result.error)
-            }
-        }
+    private val remote = retries.polled { observeThread(id) }
 
     val state: StateFlow<ClosingUiState> = combine(local, remote) { local, remote ->
-        val recorded = local.recorded
-        val fetched = remote.exchange
+        val fetched = remote.value?.exchange
         ClosingUiState(
             mode = local.mode,
             loading = remote.loading,
-            exchange = if (recorded != null && (fetched == null || !recorded.updatedAt.isBefore(fetched.updatedAt))) {
-                recorded
-            } else {
-                fetched
-            },
-            error = remote.error.takeIf { fetched == null },
+            exchange = fetched?.overlay(local.recorded) ?: local.recorded,
+            error = remote.error,
             code = local.code,
+            codeFailed = local.codeFailed,
             typed = local.typed,
             typedError = local.typedError,
             scanError = local.scanError,
@@ -306,10 +292,11 @@ class ClosingViewModel @AssistedInject constructor(
     }
 
     private fun loadCode() {
+        local.update { it.copy(codeFailed = false) }
         viewModelScope.launch {
             when (val result = getClosingCode(id)) {
                 is Outcome.Success -> local.update { it.copy(code = result.value) }
-                is Outcome.Failure -> Unit
+                is Outcome.Failure -> local.update { it.copy(codeFailed = true) }
             }
         }
     }
@@ -317,6 +304,7 @@ class ClosingViewModel @AssistedInject constructor(
     private data class Local(
         val mode: ClosingMode,
         val code: ClosingCode? = null,
+        val codeFailed: Boolean = false,
         val typed: String = "",
         val typedError: Boolean = false,
         val scanError: Boolean = false,
@@ -327,12 +315,6 @@ class ClosingViewModel @AssistedInject constructor(
         val retrying: Boolean = false,
         /** The exchange as the confirmation answered, shown until a newer poll arrives. */
         val recorded: Exchange? = null,
-    )
-
-    private data class Remote(
-        val loading: Boolean = true,
-        val exchange: Exchange? = null,
-        val error: ExchangesError? = null,
     )
 
     private companion object {

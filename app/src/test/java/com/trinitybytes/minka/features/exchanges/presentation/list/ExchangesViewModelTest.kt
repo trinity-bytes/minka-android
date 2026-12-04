@@ -1,6 +1,7 @@
 package com.trinitybytes.minka.features.exchanges.presentation.list
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import com.trinitybytes.minka.features.exchanges.application.ObserveExchanges
 import com.trinitybytes.minka.features.exchanges.application.RejectProposal
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeGroup
@@ -11,6 +12,8 @@ import com.trinitybytes.minka.features.exchanges.presentation.FakeExchangesRepos
 import com.trinitybytes.minka.features.exchanges.presentation.exchange
 import com.trinitybytes.minka.navigation.ExchangesRequest
 import com.trinitybytes.minka.navigation.ExchangesRequestEvent
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
@@ -36,13 +39,14 @@ class ExchangesViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeExchangesRepository()
     private val handle = SavedStateHandle()
+    private val appScope = CoroutineScope(dispatcher)
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
 
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.started(): ExchangesViewModel {
-        val model = ExchangesViewModel(ObserveExchanges(repository), RejectProposal(repository), handle)
+        val model = ExchangesViewModel(ObserveExchanges(repository), RejectProposal(repository), handle, appScope)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
         runCurrent()
         return model
@@ -56,7 +60,7 @@ class ExchangesViewModelTest {
 
     @Test fun `loads the list into the Activos groups and Historial`() = runTest(dispatcher) {
         seed()
-        val model = ExchangesViewModel(ObserveExchanges(repository), RejectProposal(repository), handle)
+        val model = ExchangesViewModel(ObserveExchanges(repository), RejectProposal(repository), handle, appScope)
         assertTrue(model.state.value.loading)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
         runCurrent()
@@ -171,6 +175,50 @@ class ExchangesViewModelTest {
         advanceTimeBy(REJECT_UNDO_WINDOW.inWholeMilliseconds + 1)
         assertEquals(listOf(ExchangesEvent.RejectFailed), events)
         assertEquals("answer", model.state.value.sections.first().exchanges.single().id)
+    }
+
+    @Test fun `leaving the list within the undo window still sends the rejection`() = runTest(dispatcher) {
+        seed()
+        val model = started()
+        model.onRequest(ExchangesRequestEvent(1, ExchangesRequest.Reject("answer", "Lucía M.")))
+        runCurrent()
+        val store = ViewModelStore()
+        store.put("list", model)
+        store.clear()
+        runCurrent()
+        assertEquals(listOf("reject:answer"), repository.calls.filter { it.startsWith("reject") })
+        assertEquals(ExchangeStatus.REJECTED, repository.exchanges.single { it.id == "answer" }.status)
+    }
+
+    @Test fun `Deshacer once the request started does not cancel it`() = runTest(dispatcher) {
+        seed()
+        val gate = CompletableDeferred<Unit>()
+        repository.rejectGate = gate
+        val model = started()
+        model.onRequest(ExchangesRequestEvent(1, ExchangesRequest.Reject("answer", "Lucía M.")))
+        advanceTimeBy(REJECT_UNDO_WINDOW.inWholeMilliseconds + 1)
+        runCurrent()
+
+        model.undoReject()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("reject:answer"), repository.calls.filter { it.startsWith("reject") })
+        assertEquals(ExchangeStatus.REJECTED, repository.exchanges.single { it.id == "answer" }.status)
+        assertEquals(ExchangeStatus.REJECTED, model.state.value.history.single { it.id == "answer" }.status)
+    }
+
+    @Test fun `a second rejection sends the first one instead of dropping it`() = runTest(dispatcher) {
+        seed()
+        repository.exchanges += exchange("other")
+        val model = started()
+        model.onRequest(ExchangesRequestEvent(1, ExchangesRequest.Reject("answer", "Lucía M.")))
+        runCurrent()
+        model.onRequest(ExchangesRequestEvent(2, ExchangesRequest.Reject("other", "Lucía M.")))
+        runCurrent()
+        assertEquals(listOf("reject:answer"), repository.calls.filter { it.startsWith("reject") })
+        assertEquals(PendingReject("other", "Lucía M."), model.state.value.pendingReject)
+        advanceTimeBy(REJECT_UNDO_WINDOW.inWholeMilliseconds + 1)
+        assertEquals(listOf("reject:answer", "reject:other"), repository.calls.filter { it.startsWith("reject") })
     }
 
     @Test fun `the selected tab survives recreation`() = runTest(dispatcher) {

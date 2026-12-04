@@ -3,32 +3,31 @@ package com.trinitybytes.minka.features.exchanges.presentation.list
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.trinitybytes.minka.core.coroutines.ApplicationScope
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.features.exchanges.application.ObserveExchanges
 import com.trinitybytes.minka.features.exchanges.application.RejectProposal
+import com.trinitybytes.minka.features.exchanges.application.UndoWindow
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
+import com.trinitybytes.minka.features.exchanges.presentation.overlay
+import com.trinitybytes.minka.features.exchanges.presentation.polled
 import com.trinitybytes.minka.navigation.ExchangesRequest
 import com.trinitybytes.minka.navigation.ExchangesRequestEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /** How long "Rechazaste la propuesta de …" offers "Deshacer" before the rejection is sent (6.26). */
 val REJECT_UNDO_WINDOW: Duration = 10.seconds
@@ -37,14 +36,6 @@ enum class ExchangesTabKind { ACTIVE, HISTORY }
 
 /** A rejection waiting for its undo window: the row is hidden meanwhile. */
 data class PendingReject(val exchangeId: String, val counterpartName: String)
-
-/** What the server last said; [exchanges] stays from the last success when a later poll fails. */
-data class RemoteExchanges(
-    val loading: Boolean = true,
-    val exchanges: List<Exchange>? = null,
-    val offline: Boolean = false,
-    val error: ExchangesError? = null,
-)
 
 data class ExchangesUiState(
     val loading: Boolean = true,
@@ -76,12 +67,12 @@ sealed interface ExchangesEvent {
  * Mis intercambios (Figma 6.04–6.06, 6.22–6.27): the viewer's exchanges polled while the screen is visible,
  * grouped by what to do next, with the listing filter of 6.27 and the undoable rejection of 6.26.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ExchangesViewModel @Inject constructor(
     private val observeExchanges: ObserveExchanges,
     private val rejectProposal: RejectProposal,
     private val savedState: SavedStateHandle,
+    @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
     private val retries = MutableStateFlow(0)
     private val local = MutableStateFlow(
@@ -92,30 +83,17 @@ class ExchangesViewModel @Inject constructor(
             },
         ),
     )
-    private var rejectJob: Job? = null
+    private val rejectWindow = UndoWindow(appScope, REJECT_UNDO_WINDOW)
 
-    private val remote: Flow<RemoteExchanges> = retries
-        .flatMapLatest { observeExchanges() }
-        .scan(RemoteExchanges()) { previous, result ->
-            when (result) {
-                is Outcome.Success -> RemoteExchanges(false, result.value.value, result.value.fromCache, null)
-                is Outcome.Failure -> previous.copy(
-                    loading = false,
-                    offline = previous.exchanges != null && result.error == ExchangesError.Offline,
-                    error = result.error,
-                )
-            }
-        }
+    private val remote = retries.polled { observeExchanges() }
 
     val state: StateFlow<ExchangesUiState> = combine(local, remote) { local, remote ->
         ExchangesUiState(
-            loading = remote.loading && remote.exchanges == null,
-            exchanges = remote.exchanges.orEmpty().map { fetched ->
-                local.sent[fetched.id]?.takeIf { !it.updatedAt.isBefore(fetched.updatedAt) } ?: fetched
-            },
+            loading = remote.loading && remote.value == null,
+            exchanges = remote.value.orEmpty().map { fetched -> fetched.overlay(local.sent[fetched.id]) },
             offline = remote.offline,
-            failed = !remote.loading && remote.exchanges == null,
-            offlineFailure = remote.exchanges == null && remote.error == ExchangesError.Offline,
+            failed = !remote.loading && remote.value == null,
+            offlineFailure = remote.value == null && remote.error == ExchangesError.Offline,
             tab = local.tab,
             filter = local.filter,
             pendingReject = local.pendingReject,
@@ -153,27 +131,29 @@ class ExchangesViewModel @Inject constructor(
 
     /** 6.26: hides the row now and sends the rejection when the undo window ends. */
     private fun reject(pending: PendingReject) {
-        rejectJob?.cancel()
         local.update { it.copy(pendingReject = pending) }
-        rejectJob = viewModelScope.launch {
-            delay(REJECT_UNDO_WINDOW)
-            when (val result = rejectProposal(pending.exchangeId)) {
-                is Outcome.Success -> local.update {
-                    it.copy(pendingReject = null, sent = it.sent + (result.value.id to result.value))
-                }
-                is Outcome.Failure -> {
-                    local.update { it.copy(pendingReject = null) }
-                    mutableEvents.send(ExchangesEvent.RejectFailed)
-                }
+        rejectWindow.start { sendRejection(pending) }
+    }
+
+    /** Failures need no event once the screen is gone: the next poll shows what the server has. */
+    private suspend fun sendRejection(pending: PendingReject) {
+        when (val result = rejectProposal(pending.exchangeId)) {
+            is Outcome.Success -> local.update {
+                it.copy(
+                    pendingReject = it.pendingReject.takeUnless { current -> current == pending },
+                    sent = it.sent + (result.value.id to result.value),
+                )
+            }
+            is Outcome.Failure -> {
+                local.update { it.copy(pendingReject = it.pendingReject.takeUnless { current -> current == pending }) }
+                mutableEvents.send(ExchangesEvent.RejectFailed)
             }
         }
     }
 
-    /** "Deshacer": nothing was sent, so the proposal is simply back. */
+    /** "Deshacer": nothing was sent, so the proposal is simply back; too late once it is on its way. */
     fun undoReject() {
-        rejectJob?.cancel()
-        rejectJob = null
-        local.update { it.copy(pendingReject = null) }
+        if (rejectWindow.undo()) local.update { it.copy(pendingReject = null) }
     }
 
     private fun setFilter(filter: ListingFilter?) {
@@ -181,6 +161,9 @@ class ExchangesViewModel @Inject constructor(
         savedState[KEY_FILTER_TITLE] = filter?.title
         local.update { it.copy(filter = filter) }
     }
+
+    /** Leaving within the undo window does not undo: the rejection is sent anyway, by the application scope. */
+    override fun onCleared() = rejectWindow.flush()
 
     private data class Local(
         val tab: ExchangesTabKind = ExchangesTabKind.ACTIVE,

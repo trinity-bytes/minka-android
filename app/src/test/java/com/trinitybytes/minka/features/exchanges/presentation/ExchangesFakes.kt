@@ -91,7 +91,13 @@ class FakeExchangesRepository : ExchangesRepository {
 
     override suspend fun accept(id: String) = change("accept", id, ExchangeStatus.COORDINATING)
 
-    override suspend fun reject(id: String) = change("reject", id, ExchangeStatus.REJECTED)
+    /** When set, rejections wait for it, so a test can act while the request is in flight. */
+    var rejectGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun reject(id: String): ExchangesOutcome<Exchange> {
+        rejectGate?.await()
+        return change("reject", id, ExchangeStatus.REJECTED)
+    }
 
     private fun change(call: String, id: String, status: ExchangeStatus): ExchangesOutcome<Exchange> {
         calls += "$call:$id"
@@ -102,7 +108,13 @@ class FakeExchangesRepository : ExchangesRepository {
         return Outcome.Success(exchanges[index])
     }
 
-    override suspend fun withdraw(id: String) = change("withdraw", id, ExchangeStatus.WITHDRAWN)
+    /** When set, withdrawals wait for it, so a test can act while the request is in flight. */
+    var withdrawGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun withdraw(id: String): ExchangesOutcome<Exchange> {
+        withdrawGate?.await()
+        return change("withdraw", id, ExchangeStatus.WITHDRAWN)
+    }
 
     override suspend fun cancel(id: String) = change("cancel", id, ExchangeStatus.CANCELLED)
 

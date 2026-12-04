@@ -61,6 +61,7 @@ import com.trinitybytes.minka.core.designsystem.component.isExpandedWindow
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
+import com.trinitybytes.minka.features.exchanges.domain.isOfferable
 import com.trinitybytes.minka.features.exchanges.presentation.ProposalSentRoute
 import com.trinitybytes.minka.features.exchanges.presentation.ProposeRoute
 import com.trinitybytes.minka.features.exchanges.presentation.components.FormPanel

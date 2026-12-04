@@ -31,6 +31,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
@@ -87,6 +88,7 @@ class ExchangeThreadViewModelTest {
         chatDrafts,
         clock,
         lima,
+        CoroutineScope(dispatcher),
     )
 
     private fun TestScope.started(
@@ -334,6 +336,27 @@ class ExchangeThreadViewModelTest {
         store.clear()
         runCurrent()
         assertEquals(listOf("withdraw:ex"), repository.calls.filter { it.startsWith("withdraw") })
+    }
+
+    @Test fun `Deshacer once the request started does not cancel it`() = runTest(dispatcher) {
+        repository.exchanges += exchange("ex", viewerRole = ExchangeRole.PROPOSER)
+        val gate = CompletableDeferred<Unit>()
+        repository.withdrawGate = gate
+        val model = started()
+        model.withdraw()
+        advanceTimeBy(WITHDRAW_UNDO_WINDOW.inWholeMilliseconds + 1)
+        runCurrent()
+
+        model.undoWithdraw()
+        runCurrent()
+        assertTrue(model.state.value.withdrawing)
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf("withdraw:ex"), repository.calls.filter { it.startsWith("withdraw") })
+        assertEquals(ExchangeStatus.WITHDRAWN, repository.exchanges.single().status)
+        assertFalse(model.state.value.withdrawing)
+        assertEquals(ExchangeStatus.WITHDRAWN, model.state.value.exchange?.status)
     }
 
     @Test fun `only the proposer of a pending proposal can withdraw it`() = runTest(dispatcher) {
