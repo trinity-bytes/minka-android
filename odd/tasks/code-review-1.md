@@ -18,10 +18,10 @@ Branch: `refactor/code-review-1` (from `develop` 5ced554). Delivery: `ask-on-ris
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S2, S6 | delegated (context backstop; runs first, others depend on it) | pending | |
-| T2 | S3, S6 | delegated, parallel worktree (writer reason: parallel units) | pending | |
-| T3 | S4, S6 | delegated, parallel worktree | pending | |
-| T4 | S5, S6 | delegated, parallel worktree | pending | |
+| T1 | S2, S6 | delegated (context backstop; runs first, others depend on it) | done; 522 unit green | 4c648a8 |
+| T2 | S3, S6 | delegated, parallel worktree (writer reason: parallel units) | done; 570 unit green after merge | ccd2fe6 |
+| T3 | S4, S6 | delegated, parallel worktree | done | 2d38364 |
+| T4 | S5, S6 | delegated, parallel worktree | done | c012d7d |
 | T5 | S7 | parent seam check + independent verifier | pending | |
 
 ## Log
@@ -29,3 +29,5 @@ Branch: `refactor/code-review-1` (from `develop` 5ced554). Delivery: `ask-on-ris
 - **L1 (2026-12-04, user):** "te voy a dejar trabajando porntu cuenta. cuando termines con T5 ve realizando pasadas de revision del proyecto buscanddo codigo spaguetti, mejoras de srquitectura o patrons de software. luego quiero que imolementes animsciomes, usa insoiration garden para budcar regmferencias de animsciones aora los com0onentes"
 - **L2 (2026-12-04, user):** "si, ademas no te quedes solo con 'imolementar animaciones'  asegurate de que esten bien imoemmentsdas, que tengan sentido y se vean profesionales. asi como las transiciones entre pantallas. y si terminas todo eso vuelve a realizar oasadas de revision al codifo del proyecto"
 - **L3 — Plan.** Three read-only reviewers mapped the code (audit). Units B–D have disjoint edit surfaces and each needs several minutes of work, so they run in parallel in separate worktrees under `/mnt/files/Projects/minka-android-worktrees/` after T1 lands (single Gradle module: one tree per writer). Writers run unit tests only; the parent merges, runs the full suite and the connected suite once. GPT helpers unavailable (ChatGPT usage limit), so writers are Claude subagents.
+- **L4 — T1 committed** (4c648a8): `Loaded` → core/domain, `DEMO_USER_ID` → core/network, `provideViewerProfiles` → OnboardingModule, `SavedStateHandle.getEnum`; 522 unit green. Follow-up (not done): `MockItemsServer` still imports `onboarding.infrastructure.ProfileDto` (mock-only infra coupling). T2–T4 writers launched in parallel worktrees off 4c648a8.
+- **L5 — T2–T4 accepted and merged** into `refactor/code-review-1` (5014d98, 0e79ae4, then T2 merge) with no textual conflicts. T4 deviation accepted: VerifyCode keeps its countdown key at 0 (`clearAtZero = false`), because removing it would restart the full resend countdown after restore. T3 touched `ProposeViewModelTest`'s fake (2 lines, necessary for the `suggestions` signature) — accepted. T3 gaps: no Room integration test (no Robolectric; mapping tested as a pure function), no logging. T2: new `@ApplicationScope` + `CoroutinesModule`; `UndoWindow` with 4 RED VM tests (undo after send started; leaving within the window); `polled {}` + `Exchange.overlay`; `LoadProposalContext` depends on items use cases directly; `codeFailed` retry UI without observed RED. Merged branch: `assembleDebug testDebugUnitTest compileDebugAndroidTestKotlin` exit 0, 570/0/0. Full connected suite running as the seam check.
