@@ -4,7 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trinitybytes.minka.core.domain.Outcome
-import com.trinitybytes.minka.core.domain.countdown
+import com.trinitybytes.minka.core.domain.SavedCountdown
 import com.trinitybytes.minka.features.auth.application.ResendCode
 import com.trinitybytes.minka.features.auth.application.VerifyRegistration
 import com.trinitybytes.minka.features.auth.domain.AuthError
@@ -13,8 +13,6 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import com.trinitybytes.minka.navigation.VerifyCodeRoute
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,19 +102,20 @@ class VerifyCodeViewModel @AssistedInject constructor(
     private val _events = Channel<VerifyEvent>(Channel.BUFFERED)
     val events: Flow<VerifyEvent> = _events.receiveAsFlow()
 
-    private var countdown: Job? = null
+    // The key stays at zero: it tells a restored model the countdown already ran, so it does not restart.
+    private val resendCountdown = SavedCountdown(viewModelScope, clock, savedStateHandle, KEY_DEADLINE, clearAtZero = false) { left ->
+        _uiState.update { it.copy(resendSecondsLeft = left.takeIf { it > 0 }) }
+    }
 
     /** The last request, which "Reintentar" (1.22) sends again; both read the state when they run. */
     private var lastRequest: (() -> Unit)? = null
 
     init {
-        val deadline = savedStateHandle.get<Long>(KEY_DEADLINE) ?: run {
-            val seconds = checkNotNull(savedStateHandle.get<Int>(ARG_RESEND_AFTER_SECONDS))
-            val initialDeadline = clock.millis() + seconds * 1_000L
-            savedStateHandle[KEY_DEADLINE] = initialDeadline
-            initialDeadline
+        if (savedStateHandle.contains(KEY_DEADLINE)) {
+            resendCountdown.resume()
+        } else {
+            resendCountdown.start(checkNotNull(savedStateHandle.get<Int>(ARG_RESEND_AFTER_SECONDS)).toLong())
         }
-        runCountdown(deadline)
     }
 
     /** Keeps up to 6 digits; editing lifts a wrong-code message, but not the exhausted one. */
@@ -186,20 +185,7 @@ class VerifyCodeViewModel @AssistedInject constructor(
     }
 
     /** Same one-second timing as 1.08 and 1.11; store the deadline, but keep codes in memory only. */
-    private fun startCountdown(seconds: Long) {
-        val deadline = clock.millis() + seconds.coerceAtLeast(0) * 1_000L
-        savedStateHandle[KEY_DEADLINE] = deadline
-        runCountdown(deadline)
-    }
-
-    private fun runCountdown(deadline: Long) {
-        countdown?.cancel()
-        countdown = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            countdown(deadline, clock).collect { left ->
-                _uiState.update { it.copy(resendSecondsLeft = left.takeIf { it > 0 }) }
-            }
-        }
-    }
+    private fun startCountdown(seconds: Long) = resendCountdown.start(seconds)
 
     private fun AuthError.toMessage(): VerifyMessage =
         if (this == AuthError.Offline) VerifyMessage.Offline else VerifyMessage.Unexpected

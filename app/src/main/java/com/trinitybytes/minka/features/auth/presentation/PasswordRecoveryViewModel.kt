@@ -4,14 +4,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trinitybytes.minka.core.domain.Outcome
-import com.trinitybytes.minka.core.domain.countdown
+import com.trinitybytes.minka.core.domain.SavedCountdown
 import com.trinitybytes.minka.features.auth.application.RequestPasswordReset
 import com.trinitybytes.minka.features.auth.domain.AuthError
 import com.trinitybytes.minka.features.auth.domain.ContactKind
 import com.trinitybytes.minka.features.auth.domain.contactKindOf
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,10 +71,12 @@ class PasswordRecoveryViewModel @Inject constructor(
     )
     val uiState: StateFlow<PasswordRecoveryUiState> = _uiState.asStateFlow()
 
-    private var countdown: Job? = null
+    private val resendCountdown = SavedCountdown(viewModelScope, clock, savedStateHandle, KEY_DEADLINE) { left ->
+        _uiState.update { it.copy(resendSecondsLeft = left.takeIf { it > 0 }) }
+    }
 
     init {
-        if (_uiState.value.sent != null) savedStateHandle.get<Long>(KEY_DEADLINE)?.let(::runCountdown)
+        if (_uiState.value.sent != null) resendCountdown.resume()
     }
 
     fun onContactChange(value: String) = _uiState.update { state ->
@@ -138,19 +138,5 @@ class PasswordRecoveryViewModel @Inject constructor(
     }
 
     /** Same timing as the 1.08 lock: one tick per second, cleared when it reaches zero. */
-    private fun startCountdown(seconds: Long) {
-        val deadline = clock.millis() + seconds.coerceAtLeast(0) * 1_000L
-        savedStateHandle[KEY_DEADLINE] = deadline
-        runCountdown(deadline)
-    }
-
-    private fun runCountdown(deadline: Long) {
-        countdown?.cancel()
-        countdown = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            countdown(deadline, clock).collect { left ->
-                _uiState.update { it.copy(resendSecondsLeft = left.takeIf { it > 0 }) }
-                if (left == 0L) savedStateHandle.remove<Long>(KEY_DEADLINE)
-            }
-        }
-    }
+    private fun startCountdown(seconds: Long) = resendCountdown.start(seconds)
 }

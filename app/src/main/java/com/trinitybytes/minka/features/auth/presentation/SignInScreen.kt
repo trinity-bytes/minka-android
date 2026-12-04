@@ -37,7 +37,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -62,8 +61,10 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBar
 import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBarSize
 import com.trinitybytes.minka.core.designsystem.component.formColumnWidth
 import com.trinitybytes.minka.core.designsystem.component.initialsOf
+import com.trinitybytes.minka.core.designsystem.component.onFocusLost
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
+import com.trinitybytes.minka.core.domain.formatCountdown
 import com.trinitybytes.minka.features.auth.domain.GoogleAccount
 import com.trinitybytes.minka.features.onboarding.domain.SetupStep
 
@@ -346,65 +347,3 @@ private fun messageText(message: SignInMessage): String = when (message) {
     SignInMessage.Offline -> stringResource(R.string.offline_snackbar)
     SignInMessage.Unexpected -> stringResource(R.string.sign_in_unexpected)
 }
-
-/** Calls [onLost] when the field had focus and loses it (1.06: "Validación al salir del campo"). */
-@Composable
-private fun Modifier.onFocusLost(onLost: () -> Unit): Modifier {
-    // Remembered so a recomposition while typing does not forget that the field had focus.
-    val hadFocus = remember { BooleanArray(1) }
-    val lost by rememberUpdatedState(onLost)
-    return onFocusChanged { state ->
-        if (hadFocus[0] && !state.hasFocus) lost()
-        hadFocus[0] = state.hasFocus
-    }
-}
-
-@Composable
-private fun SignInPreview(uiState: SignInUiState, lockSecondsLeft: Long? = null) {
-    MinkaTheme {
-        SignInContent(
-            uiState = uiState,
-            lockSecondsLeft = { lockSecondsLeft },
-            onBack = {},
-            onContactChange = {},
-            onPasswordChange = {},
-            onContactFocusLost = {},
-            onSubmit = {},
-            onForgotPassword = {},
-            onGoogle = {},
-            onRegister = {},
-            onChooseGoogleAccount = {},
-            onDismissGoogle = {},
-            onDismissLock = {},
-            onMessageShown = {},
-            onRetry = {},
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun SignInEmptyPreview() = SignInPreview(SignInUiState())
-
-@Preview
-@Composable
-private fun SignInErrorPreview() = SignInPreview(
-    SignInUiState(
-        contact = "ana.quispe@",
-        password = "1234",
-        contactError = SignInFieldError.InvalidContact,
-    ),
-)
-
-@Preview
-@Composable
-private fun SignInLoadingPreview() =
-    SignInPreview(SignInUiState(contact = "ana.quispe@gmail.com", password = "Minka2026!", isLoading = true))
-
-@Preview
-@Composable
-private fun SignInLockedPreview() =
-    SignInPreview(
-        SignInUiState(contact = "ana.quispe@gmail.com", password = "Minka2026", isLocked = true),
-        lockSecondsLeft = 899,
-    )
