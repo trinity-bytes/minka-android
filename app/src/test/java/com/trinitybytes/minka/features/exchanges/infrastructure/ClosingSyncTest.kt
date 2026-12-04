@@ -20,6 +20,7 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -181,6 +182,73 @@ class ClosingSyncTest {
             assertTrue(repo.pendingCloses().isEmpty())
             assertTrue(repo.syncPendingCloses().isEmpty())
             assertEquals(listOf(first, second), calls)
+        }
+    }
+
+    @Test
+    fun `a second flush and a scan wait for the running flush and nothing is sent twice or lost`() = runTest {
+        val first = meetingFixed().id
+        val second = meetingFixed().id
+        val scan = CodeEntry.Scanned(luciaPayload(second))
+        harness.cache.savePendingCloses("ana", listOf(PendingCloseDto(first, "MNK-TR-ABCD")))
+        val gate = CompletableDeferred<Unit>()
+        val calls = mutableListOf<String>()
+        val engine = MockEngine.create {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { request ->
+                val id = request.url.encodedPath.substringBeforeLast('/').substringAfterLast('/')
+                calls += id
+                if (id == first) gate.await()
+                if (id == second) throw IOException("Offline scan")
+                respond(closeResponse(id), headers = headersOf("Content-Type", "application/json"))
+            }
+        }
+        minkaHttpClient(engine).use { client ->
+            val repo = KtorExchangesRepository(client, harness.sessions, harness.cache)
+            val running = async { repo.syncPendingCloses() }
+            runCurrent()
+            val waiting = async { repo.syncPendingCloses() }
+            val enqueue = async { repo.confirmClose(second, scan) }
+            runCurrent()
+            assertEquals(1, calls.count { it == first })
+            gate.complete(Unit)
+            running.await()
+            waiting.await()
+            assertEquals(CloseResult.PendingSync, enqueue.await().ok())
+            assertEquals(1, calls.count { it == first })
+            assertEquals(listOf(second), repo.pendingCloses().map { it.exchangeId })
+        }
+    }
+
+    @Test
+    fun `a flush cancelled while it holds the queue releases it and loses nothing`() = runTest {
+        val first = meetingFixed().id
+        val second = meetingFixed().id
+        val scan = CodeEntry.Scanned(luciaPayload(second))
+        harness.cache.savePendingCloses("ana", listOf(PendingCloseDto(first, "MNK-TR-ABCD")))
+        var block = true
+        val gate = CompletableDeferred<Unit>()
+        val engine = MockEngine.create {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { request ->
+                val id = request.url.encodedPath.substringBeforeLast('/').substringAfterLast('/')
+                if (id == first && block) gate.await()
+                if (id == second && block) throw IOException("Offline scan")
+                respond(closeResponse(id), headers = headersOf("Content-Type", "application/json"))
+            }
+        }
+        minkaHttpClient(engine).use { client ->
+            val repo = KtorExchangesRepository(client, harness.sessions, harness.cache)
+            val flush = async { repo.syncPendingCloses() }
+            runCurrent()
+            val enqueue = async { repo.confirmClose(second, scan) }
+            runCurrent()
+            flush.cancelAndJoin()
+            assertEquals(CloseResult.PendingSync, enqueue.await().ok())
+            assertEquals(setOf(first, second), repo.pendingCloses().map { it.exchangeId }.toSet())
+            block = false
+            assertTrue(repo.syncPendingCloses().isEmpty())
+            assertTrue(repo.pendingCloses().isEmpty())
         }
     }
 
