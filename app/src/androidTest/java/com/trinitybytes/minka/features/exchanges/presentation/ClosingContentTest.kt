@@ -66,6 +66,14 @@ class ClosingContentTest {
         compose.runOnIdle { assertEquals(true, scanInstead) }
     }
 
+    @Test fun aCodeThatCouldNotLoadOffersToTryAgain() {
+        var retried = false
+        show(state(ClosingMode.SHOW).copy(codeFailed = true), ClosingActions(onRetryLoad = { retried = true }))
+        compose.onNodeWithText("No se pudo completar. Inténtalo de nuevo.").assertIsDisplayed()
+        compose.onNodeWithText("Reintentar").performClick()
+        compose.runOnIdle { assertEquals(true, retried) }
+    }
+
     @Test fun typingShowsTheFixedPrefixTheFormatAndTheMismatchError() {
         var submitted = false
         show(state(ClosingMode.TYPE).copy(typed = "7KP"), ClosingActions(onSubmitTyped = { submitted = true }))

@@ -1,7 +1,7 @@
 package com.trinitybytes.minka.features.onboarding.infrastructure
 
+import com.trinitybytes.minka.core.network.DEMO_USER_ID
 import com.trinitybytes.minka.core.network.InMemoryMockStorage
-import com.trinitybytes.minka.features.auth.infrastructure.DEMO_USER_ID
 import com.trinitybytes.minka.features.auth.infrastructure.MockAuthServer
 import java.time.Clock
 import kotlinx.coroutines.test.runTest

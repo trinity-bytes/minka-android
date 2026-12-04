@@ -2,8 +2,12 @@ package com.trinitybytes.minka.features.items.presentation.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.features.auth.application.ObserveSession
+import com.trinitybytes.minka.features.exchanges.application.GetMyPendingProposal
+import com.trinitybytes.minka.features.exchanges.application.GetReceivedProposals
+import com.trinitybytes.minka.features.exchanges.domain.Exchange
 import com.trinitybytes.minka.features.items.application.DeleteListing
 import com.trinitybytes.minka.features.items.application.GetListingDetail
 import com.trinitybytes.minka.features.items.application.HideListing
@@ -13,11 +17,6 @@ import com.trinitybytes.minka.features.items.application.UndoHideListing
 import com.trinitybytes.minka.features.items.domain.ItemsError
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingStatus
-import com.trinitybytes.minka.features.exchanges.application.GetExchanges
-import com.trinitybytes.minka.features.exchanges.application.GetMyPendingProposal
-import com.trinitybytes.minka.features.exchanges.domain.Exchange
-import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
-import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -119,7 +118,7 @@ class ListingDetailViewModel @AssistedInject constructor(
     private val undoHideListing: UndoHideListing,
     private val observeSession: ObserveSession,
     private val getMyPendingProposal: GetMyPendingProposal,
-    private val getExchanges: GetExchanges,
+    private val getReceivedProposals: GetReceivedProposals,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -181,12 +180,8 @@ class ListingDetailViewModel @AssistedInject constructor(
         val listing = current.listing ?: return
         viewModelScope.launch {
             if (current.isOwner) {
-                val exchanges = getExchanges() as? Outcome.Success ?: return@launch
-                val received = exchanges.value.value.filter {
-                    it.requested.id == listing.id && it.viewerRole == ExchangeRole.OWNER &&
-                        it.status == ExchangeStatus.PENDING
-                }
-                mutableState.update { it.copy(receivedProposals = received.sortedByDescending { e -> e.createdAt }) }
+                val received = getReceivedProposals(listing.id) as? Outcome.Success ?: return@launch
+                mutableState.update { it.copy(receivedProposals = received.value) }
             } else {
                 val pending = getMyPendingProposal(listing.id) as? Outcome.Success ?: return@launch
                 mutableState.update { it.copy(myProposalId = pending.value?.id) }

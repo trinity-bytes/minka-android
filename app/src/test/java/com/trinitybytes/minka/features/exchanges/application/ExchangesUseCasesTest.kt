@@ -1,12 +1,12 @@
 package com.trinitybytes.minka.features.exchanges.application
 
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeThread
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesOutcome
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesRepository
 import com.trinitybytes.minka.features.exchanges.infrastructure.ExchangesHarness
 import com.trinitybytes.minka.features.exchanges.infrastructure.ok
-import com.trinitybytes.minka.features.items.domain.Loaded
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList

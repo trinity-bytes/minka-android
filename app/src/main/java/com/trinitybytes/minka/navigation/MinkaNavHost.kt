@@ -8,6 +8,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -93,13 +94,9 @@ data class PublishRoute(val draftId: String? = null) : NavKey
 @Composable
 fun MinkaNavHost(launch: SplashUiState) {
     val stack = rememberNavBackStack(SplashRoute)
-    fun replace(route: NavKey) {
-        stack.clear()
-        stack.add(route)
-    }
     NavDisplay(
         backStack = stack,
-        onBack = { if (stack.size > 1) stack.removeLastOrNull() },
+        onBack = { stack.pop() },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
@@ -108,7 +105,7 @@ fun MinkaNavHost(launch: SplashUiState) {
             entry<SplashRoute> {
                 LaunchedEffect(launch) {
                     if (launch is SplashUiState.Ready && stack.lastOrNull() == SplashRoute) {
-                        replace(launch.destination.startRoute())
+                        stack.replaceAll(launch.destination.startRoute())
                     }
                 }
             }
@@ -119,74 +116,8 @@ fun MinkaNavHost(launch: SplashUiState) {
                     onContinueWithGoogle = dropUnlessResumed { stack.add(SignInRoute(true)) },
                 )
             }
-            entry<SignInRoute> { key ->
-                SignInScreen(
-                    withGoogle = key.withGoogle,
-                    onBack = dropUnlessResumed { if (stack.size > 1) stack.removeLastOrNull() },
-                    onSignedIn = { replace(it?.route() ?: HomeRoute) },
-                    onRecoverPassword = dropUnlessResumed { stack.add(PasswordRecoveryRoute) },
-                    onRegister = dropUnlessResumed { stack.add(RegisterRoute) },
-                )
-            }
-            entry<PasswordRecoveryRoute> {
-                PasswordRecoveryScreen(
-                    onBack = dropUnlessResumed { if (stack.size > 1) stack.removeLastOrNull() },
-                )
-            }
-            entry<RegisterRoute> {
-                RegisterScreen(
-                    onBack = dropUnlessResumed { if (stack.size > 1) stack.removeLastOrNull() },
-                    onCodeSent = { challenge ->
-                        stack.add(
-                            VerifyCodeRoute(
-                                challengeId = challenge.id,
-                                destination = challenge.destination,
-                                attemptsLeft = challenge.attemptsLeft,
-                                resendAfterSeconds = challenge.resendAfterSeconds,
-                            ),
-                        )
-                    },
-                )
-            }
-            entry<VerifyCodeRoute> { key ->
-                val viewModel = hiltViewModel<VerifyCodeViewModel, VerifyCodeViewModel.Factory>(
-                    creationCallback = { it.create(key) },
-                )
-                VerifyCodeScreen(
-                    onBack = dropUnlessResumed { if (stack.size > 1) stack.removeLastOrNull() },
-                    onVerified = { replace(DistrictRoute) },
-                    onContactSupport = {},
-                    viewModel = viewModel,
-                )
-            }
-            entry<DistrictRoute> {
-                DistrictScreen(
-                    onBack = if (stack.size > 1) {
-                        dropUnlessResumed { stack.removeLastOrNull() }
-                    } else {
-                        null
-                    },
-                    onChosen = { stack.add(InterestsRoute) },
-                )
-            }
-            entry<InterestsRoute> {
-                InterestsScreen(
-                    onBack = dropUnlessResumed {
-                        if (stack.size > 1) {
-                            stack.removeLastOrNull()
-                        } else {
-                            replace(DistrictRoute)
-                        }
-                    },
-                    onDone = { replace(NotificationsRoute) },
-                )
-            }
-            entry<NotificationsRoute> {
-                NotificationsScreen(onDone = { replace(AllSetRoute) })
-            }
-            entry<AllSetRoute> {
-                AllSetScreen(onGoHome = { replace(HomeRoute) })
-            }
+            authEntries(stack)
+            setupEntries(stack)
             // These callbacks run outside any entry, where dropUnlessResumed sees the activity
             // lifecycle; the stack guards drop the second tap instead.
             shellEntries(
@@ -199,6 +130,79 @@ fun MinkaNavHost(launch: SplashUiState) {
         },
     )
 }
+
+private fun NavBackStack<NavKey>.replaceAll(route: NavKey) {
+    clear()
+    add(route)
+}
+
+private fun EntryProviderScope<NavKey>.authEntries(stack: NavBackStack<NavKey>) {
+    entry<SignInRoute> { key ->
+        SignInScreen(
+            withGoogle = key.withGoogle,
+            onBack = stack.dropBack(),
+            onSignedIn = { stack.replaceAll(it?.route() ?: HomeRoute) },
+            onRecoverPassword = dropUnlessResumed { stack.add(PasswordRecoveryRoute) },
+            onRegister = dropUnlessResumed { stack.add(RegisterRoute) },
+        )
+    }
+    entry<PasswordRecoveryRoute> {
+        PasswordRecoveryScreen(onBack = stack.dropBack())
+    }
+    entry<RegisterRoute> {
+        RegisterScreen(
+            onBack = stack.dropBack(),
+            onCodeSent = { challenge ->
+                stack.add(
+                    VerifyCodeRoute(
+                        challengeId = challenge.id,
+                        destination = challenge.destination,
+                        attemptsLeft = challenge.attemptsLeft,
+                        resendAfterSeconds = challenge.resendAfterSeconds,
+                    ),
+                )
+            },
+        )
+    }
+    entry<VerifyCodeRoute> { key ->
+        val viewModel = hiltViewModel<VerifyCodeViewModel, VerifyCodeViewModel.Factory>(
+            creationCallback = { it.create(key) },
+        )
+        VerifyCodeScreen(
+            onBack = stack.dropBack(),
+            onVerified = { stack.replaceAll(DistrictRoute) },
+            onContactSupport = {},
+            viewModel = viewModel,
+        )
+    }
+}
+
+/** The setup screens move along [SetupStep.next]; Back pops, or at a root (a resumed setup) goes to the step before. */
+private fun EntryProviderScope<NavKey>.setupEntries(stack: NavBackStack<NavKey>) {
+    entry<DistrictRoute> {
+        DistrictScreen(
+            onBack = if (stack.size > 1) stack.dropBack() else null,
+            onChosen = { SetupStep.District.next()?.let { stack.add(it.route()) } },
+        )
+    }
+    entry<InterestsRoute> {
+        InterestsScreen(
+            onBack = dropUnlessResumed {
+                if (stack.size > 1) stack.pop() else SetupStep.Interests.previous()?.let { stack.replaceAll(it.route()) }
+            },
+            onDone = { stack.advanceFrom(SetupStep.Interests) },
+        )
+    }
+    entry<NotificationsRoute> {
+        NotificationsScreen(onDone = { stack.advanceFrom(SetupStep.Notifications) })
+    }
+    entry<AllSetRoute> {
+        AllSetScreen(onGoHome = { stack.advanceFrom(SetupStep.AllSet) })
+    }
+}
+
+/** Replaces the stack with the step after [step]; "Todo listo" opens Inicio with nothing behind. */
+private fun NavBackStack<NavKey>.advanceFrom(step: SetupStep) = replaceAll(step.next()?.route() ?: HomeRoute)
 
 private fun EntryProviderScope<NavKey>.shellEntries(
     onPublish: () -> Unit,

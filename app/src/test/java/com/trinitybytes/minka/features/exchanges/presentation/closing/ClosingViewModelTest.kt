@@ -78,6 +78,19 @@ class ClosingViewModelTest {
     }
 
     @Test
+    fun `a code that could not be loaded says so and loads again on retry`() = runTest(dispatcher) {
+        repository.actionFailure = ExchangesError.Offline
+        val viewModel = started(model(ClosingMode.SHOW))
+        assertNull(now(viewModel).code)
+        assertTrue(now(viewModel).codeFailed)
+
+        repository.actionFailure = null
+        viewModel.reload()
+        assertEquals("MNK-TR-7KPW", now(viewModel).code?.code)
+        assertFalse(now(viewModel).codeFailed)
+    }
+
+    @Test
     fun `typing keeps only four characters of the closing alphabet, in capitals`() = runTest(dispatcher) {
         val viewModel = started(model(ClosingMode.TYPE))
         viewModel.onTypedChange("0o1-ab8c9d")

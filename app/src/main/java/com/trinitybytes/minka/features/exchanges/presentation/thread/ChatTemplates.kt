@@ -26,14 +26,11 @@ const val MAX_SUGGESTIONS = 2
 private fun Exchange.isMeetingDay(today: LocalDate, zone: ZoneId): Boolean =
     meeting?.state == MeetingState.ACCEPTED && meeting.at.atZone(zone).toLocalDate() == today
 
-private val Exchange.meetingFixed: Boolean
-    get() = status == ExchangeStatus.MEETING_FIXED || status == ExchangeStatus.CLOSING
-
 /** Everything "+" offers (7.02) for where the exchange stands; empty while pending or read-only. */
 fun chatTemplates(exchange: Exchange, today: LocalDate, zone: ZoneId): List<ChatTemplate> = when {
     exchange.isReadOnly -> emptyList()
     exchange.status == ExchangeStatus.COORDINATING -> listOf(ChatTemplate.PROPOSE_PLACE, ChatTemplate.PROPOSE_TIME)
-    exchange.meetingFixed -> buildList {
+    exchange.canClose -> buildList {
         add(ChatTemplate.PROPOSE_PLACE)
         add(ChatTemplate.PROPOSE_TIME)
         add(ChatTemplate.CONFIRM_MEETING)
@@ -52,7 +49,7 @@ fun chatSuggestions(exchange: Exchange, today: LocalDate, zone: ZoneId, draft: S
     val step = when {
         exchange.status == ExchangeStatus.COORDINATING ->
             listOf(ChatTemplate.PROPOSE_PLACE, ChatTemplate.PROPOSE_TIME)
-        exchange.meetingFixed && exchange.isMeetingDay(today, zone) -> listOf(ChatTemplate.ON_MY_WAY)
+        exchange.canClose && exchange.isMeetingDay(today, zone) -> listOf(ChatTemplate.ON_MY_WAY)
         else -> emptyList()
     }
     return step.take(MAX_SUGGESTIONS)

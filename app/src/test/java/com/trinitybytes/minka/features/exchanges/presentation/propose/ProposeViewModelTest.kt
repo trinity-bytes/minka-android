@@ -1,9 +1,12 @@
 package com.trinitybytes.minka.features.exchanges.presentation.propose
 
 import androidx.lifecycle.SavedStateHandle
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
+import com.trinitybytes.minka.features.exchanges.application.LoadProposalContext
 import com.trinitybytes.minka.features.exchanges.application.ProposeExchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
+import com.trinitybytes.minka.features.exchanges.domain.isOfferable
 import com.trinitybytes.minka.features.exchanges.presentation.FakeExchangesRepository
 import com.trinitybytes.minka.features.exchanges.presentation.ProposeRoute
 import com.trinitybytes.minka.features.items.application.GetListingDetail
@@ -15,10 +18,10 @@ import com.trinitybytes.minka.features.items.domain.ItemsRepository
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingDraft
 import com.trinitybytes.minka.features.items.domain.ListingStatus
-import com.trinitybytes.minka.features.items.domain.Loaded
 import com.trinitybytes.minka.features.items.domain.OwnerProfile
 import com.trinitybytes.minka.features.items.domain.SavedDraft
 import com.trinitybytes.minka.features.items.domain.SearchQuery
+import com.trinitybytes.minka.features.items.domain.SearchSuggestion
 import com.trinitybytes.minka.features.profile.presentation.listing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,8 +55,7 @@ class ProposeViewModelTest {
     private fun TestScope.loaded(): Pair<ProposeViewModel, MutableList<ProposeEvent>> {
         val model = ProposeViewModel(
             ProposeRoute("bike"),
-            GetListingDetail(items),
-            GetMyListings(items),
+            LoadProposalContext(GetListingDetail(items), GetMyListings(items)),
             ProposeExchange(exchanges),
             handle,
         )
@@ -206,7 +208,7 @@ class ProposeViewModelTest {
 }
 
 /** The items calls 6.01 makes: the requested listing and the viewer's listings by status. */
-private class ProposeItems : ItemsRepository {
+internal class ProposeItems : ItemsRepository {
     val mine = mutableListOf<Listing>()
     var failure: ItemsError? = null
 
@@ -218,7 +220,7 @@ private class ProposeItems : ItemsRepository {
 
     override suspend fun feed(): ItemsOutcome<Loaded<Feed>> = unused()
     override suspend fun search(query: SearchQuery): ItemsOutcome<List<Listing>> = unused()
-    override suspend fun suggestions(text: String): ItemsOutcome<List<String>> = unused()
+    override suspend fun suggestions(text: String): ItemsOutcome<List<SearchSuggestion>> = unused()
     override suspend fun recentSearches(): ItemsOutcome<List<String>> = unused()
     override suspend fun addRecentSearch(text: String): ItemsOutcome<List<String>> = unused()
     override suspend fun clearRecentSearches(): ItemsOutcome<Unit> = unused()

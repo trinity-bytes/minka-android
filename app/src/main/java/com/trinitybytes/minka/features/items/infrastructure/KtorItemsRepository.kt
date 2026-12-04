@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.features.items.infrastructure
 
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.core.domain.onSuccess
 import com.trinitybytes.minka.core.network.ApiError
@@ -13,10 +14,10 @@ import com.trinitybytes.minka.features.items.domain.ItemsRepository
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingDraft
 import com.trinitybytes.minka.features.items.domain.ListingStatus
-import com.trinitybytes.minka.features.items.domain.Loaded
 import com.trinitybytes.minka.features.items.domain.OwnerProfile
 import com.trinitybytes.minka.features.items.domain.SavedDraft
 import com.trinitybytes.minka.features.items.domain.SearchQuery
+import com.trinitybytes.minka.features.items.domain.SearchSuggestion
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
@@ -78,13 +79,15 @@ class KtorItemsRepository @Inject constructor(
         }
 
     override suspend fun search(query: SearchQuery): ItemsOutcome<List<Listing>> = withSession { session ->
-        send<List<ListingDto>, List<Listing>>(session, { list -> list.map(ListingDto::toDomain) }) {
+        send<List<ListingDto>, List<Listing>>({ list -> list.map(ListingDto::toDomain) }) {
             post(session, "listings/search", query.toRequest())
         }
     }
 
-    override suspend fun suggestions(text: String): ItemsOutcome<List<String>> = withSession { session ->
-        send<List<String>, List<String>>(session, { it }) { post(session, "listings/suggestions", TextRequest(text)) }
+    override suspend fun suggestions(text: String): ItemsOutcome<List<SearchSuggestion>> = withSession { session ->
+        send<List<SuggestionDto>, List<SearchSuggestion>>({ list -> list.map(SuggestionDto::toDomain) }) {
+            post(session, "listings/suggestions", TextRequest(text))
+        }
     }
 
     override suspend fun recentSearches(): ItemsOutcome<List<String>> = withSession { session ->
@@ -92,11 +95,11 @@ class KtorItemsRepository @Inject constructor(
     }
 
     override suspend fun addRecentSearch(text: String): ItemsOutcome<List<String>> = withSession { session ->
-        send<List<String>, List<String>>(session, { it }) { post(session, "me/recent-searches", TextRequest(text)) }
+        send<List<String>, List<String>>({ it }) { post(session, "me/recent-searches", TextRequest(text)) }
     }
 
     override suspend fun clearRecentSearches(): ItemsOutcome<Unit> = withSession { session ->
-        send<Boolean, Unit>(session, { }) { client.delete("me/recent-searches") { authorize(session) } }
+        sendUnit { client.delete("me/recent-searches") { authorize(session) } }
     }
 
     override suspend fun myDrafts(): ItemsOutcome<List<SavedDraft>> = withSession { session ->
@@ -108,7 +111,7 @@ class KtorItemsRepository @Inject constructor(
     override suspend fun saveDraft(id: String?, draft: ListingDraft): ItemsOutcome<SavedDraft> =
         withSession { session ->
             val body = SaveDraftRequest(draft.toDto())
-            send<SavedDraftDto, SavedDraft>(session, SavedDraftDto::toDomain) {
+            send<SavedDraftDto, SavedDraft>(SavedDraftDto::toDomain) {
                 if (id == null) post(session, "me/drafts", body) else put(session, "me/drafts/$id", body)
             }
         }
@@ -118,7 +121,7 @@ class KtorItemsRepository @Inject constructor(
     }
 
     override suspend fun publish(id: String): ItemsOutcome<Listing> = withSession { session ->
-        send<ListingDto, Listing>(session, ListingDto::toDomain) {
+        send<ListingDto, Listing>(ListingDto::toDomain) {
             client.post("me/drafts/$id/publication") { authorize(session) }
         }
             .onSuccess { saveToCache { cache.put(session.user.id, it) } }
@@ -126,23 +129,23 @@ class KtorItemsRepository @Inject constructor(
 
     override suspend fun setStatus(id: String, status: ListingStatus): ItemsOutcome<Listing> =
         withSession { session ->
-            send<ListingDto, Listing>(session, ListingDto::toDomain) {
+            send<ListingDto, Listing>(ListingDto::toDomain) {
                 put(session, "me/listings/$id/status", StatusRequest(status.name))
             }.onSuccess { saveToCache { cache.put(session.user.id, it) } }
         }
 
     override suspend fun delete(id: String): ItemsOutcome<Unit> = withSession { session ->
-        send<Boolean, Unit>(session, { }) { client.delete("me/listings/$id") { authorize(session) } }
+        sendUnit { client.delete("me/listings/$id") { authorize(session) } }
             .onSuccess { saveToCache { cache.remove(session.user.id, id) } }
     }
 
     override suspend fun hide(id: String): ItemsOutcome<Unit> = withSession { session ->
-        send<Boolean, Unit>(session, { }) { client.put("me/hidden/$id") { authorize(session) } }
+        sendUnit { client.put("me/hidden/$id") { authorize(session) } }
             .onSuccess { saveToCache { cache.remove(session.user.id, id) } }
     }
 
     override suspend fun unhide(id: String): ItemsOutcome<Unit> = withSession { session ->
-        send<Boolean, Unit>(session, { }) { client.delete("me/hidden/$id") { authorize(session) } }
+        sendUnit { client.delete("me/hidden/$id") { authorize(session) } }
     }
 
     override suspend fun ownerProfile(id: String): ItemsOutcome<OwnerProfile> = withSession { session ->
@@ -192,10 +195,13 @@ class KtorItemsRepository @Inject constructor(
         session: Session,
         path: String,
         crossinline toDomain: (D) -> T,
-    ): ItemsOutcome<T> = send(session, toDomain) { client.get(path) { authorize(session) } }
+    ): ItemsOutcome<T> = send(toDomain) { client.get(path) { authorize(session) } }
+
+    /** A call whose answer carries nothing the caller reads. */
+    private suspend inline fun sendUnit(crossinline request: suspend () -> HttpResponse): ItemsOutcome<Unit> =
+        send<Boolean, Unit>({ }, request)
 
     private suspend inline fun <reified D, T> send(
-        session: Session,
         crossinline toDomain: (D) -> T,
         crossinline request: suspend () -> HttpResponse,
     ): ItemsOutcome<T> = ktorCall(

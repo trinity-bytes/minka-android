@@ -1,12 +1,13 @@
 package com.trinitybytes.minka.features.items.presentation.detail
 
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.features.auth.application.ObserveSession
 import com.trinitybytes.minka.features.auth.domain.Session
 import com.trinitybytes.minka.features.auth.domain.SessionStore
 import com.trinitybytes.minka.features.auth.domain.User
-import com.trinitybytes.minka.features.exchanges.application.GetExchanges
 import com.trinitybytes.minka.features.exchanges.application.GetMyPendingProposal
+import com.trinitybytes.minka.features.exchanges.application.GetReceivedProposals
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
 import com.trinitybytes.minka.features.exchanges.presentation.FakeExchangesRepository
@@ -26,11 +27,11 @@ import com.trinitybytes.minka.features.items.domain.ItemsRepository
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingDraft
 import com.trinitybytes.minka.features.items.domain.ListingStatus
-import com.trinitybytes.minka.features.items.domain.Loaded
 import com.trinitybytes.minka.features.items.domain.OwnerProfile
 import com.trinitybytes.minka.features.items.domain.OwnerSummary
 import com.trinitybytes.minka.features.items.domain.SavedDraft
 import com.trinitybytes.minka.features.items.domain.SearchQuery
+import com.trinitybytes.minka.features.items.domain.SearchSuggestion
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -89,7 +90,7 @@ class ListingDetailViewModelTest {
         undoHideListing = UndoHideListing(repository),
         observeSession = ObserveSession(sessions),
         getMyPendingProposal = GetMyPendingProposal(exchanges),
-        getExchanges = GetExchanges(exchanges),
+        getReceivedProposals = GetReceivedProposals(exchanges),
     )
 
     @Before fun setup() = Dispatchers.setMain(dispatcher)
@@ -359,7 +360,7 @@ private class RecordingItemsRepository(
 
     override suspend fun search(query: SearchQuery): ItemsOutcome<List<Listing>> = unused()
 
-    override suspend fun suggestions(text: String): ItemsOutcome<List<String>> = unused()
+    override suspend fun suggestions(text: String): ItemsOutcome<List<SearchSuggestion>> = unused()
 
     override suspend fun recentSearches(): ItemsOutcome<List<String>> = unused()
 

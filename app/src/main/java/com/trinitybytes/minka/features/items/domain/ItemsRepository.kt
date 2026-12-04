@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.features.items.domain
 
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
 
 sealed interface ItemsError {
@@ -24,7 +25,7 @@ interface ItemsRepository {
 
     suspend fun search(query: SearchQuery): ItemsOutcome<List<Listing>>
 
-    suspend fun suggestions(text: String): ItemsOutcome<List<String>>
+    suspend fun suggestions(text: String): ItemsOutcome<List<SearchSuggestion>>
 
     suspend fun recentSearches(): ItemsOutcome<List<String>>
 

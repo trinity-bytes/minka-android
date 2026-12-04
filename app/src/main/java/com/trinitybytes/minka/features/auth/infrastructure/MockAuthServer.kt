@@ -1,11 +1,12 @@
 package com.trinitybytes.minka.features.auth.infrastructure
 
+import com.trinitybytes.minka.core.network.DEMO_USER_ID
 import com.trinitybytes.minka.core.network.MockDocument
 import com.trinitybytes.minka.core.network.MockReply
 import com.trinitybytes.minka.core.network.MockRoute
 import com.trinitybytes.minka.core.network.MockSessions
-import com.trinitybytes.minka.core.network.MockUserNames
 import com.trinitybytes.minka.core.network.MockStorage
+import com.trinitybytes.minka.core.network.MockUserNames
 import com.trinitybytes.minka.features.auth.domain.normalizeContact
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -21,8 +22,6 @@ import kotlinx.serialization.Serializable
 /** Seed account of the mock API (README, "Cuenta demo"). */
 const val DEMO_EMAIL = "ana.quispe@gmail.com"
 
-/** User id of the seeded demo account; other mock servers seed its profile and listings. */
-const val DEMO_USER_ID = "user-ana"
 const val DEMO_PHONE = "987654321"
 const val DEMO_PASSWORD = "Minka2026!"
 

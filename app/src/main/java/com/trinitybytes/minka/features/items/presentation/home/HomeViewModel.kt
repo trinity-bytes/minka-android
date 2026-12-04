@@ -5,40 +5,45 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trinitybytes.minka.core.designsystem.component.initialsOf
 import com.trinitybytes.minka.core.domain.Outcome
-import com.trinitybytes.minka.features.auth.application.ObserveSession
+import com.trinitybytes.minka.core.presentation.LoadState
+import com.trinitybytes.minka.core.presentation.getEnum
 import com.trinitybytes.minka.features.items.application.GetFeed
+import com.trinitybytes.minka.features.items.application.GetViewerIdentity
 import com.trinitybytes.minka.features.items.domain.Category
 import com.trinitybytes.minka.features.items.domain.Feed
-import com.trinitybytes.minka.features.items.domain.ItemsError
-import com.trinitybytes.minka.features.onboarding.application.GetSetupSummary
+import com.trinitybytes.minka.features.items.presentation.toLoadFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class HomeUiState(
-    val loading: Boolean = true,
+    val load: LoadState = LoadState.Loading,
     val refreshing: Boolean = false,
     val feed: Feed? = null,
-    val offline: Boolean = false,
-    val error: Boolean = false,
     val selectedCategory: Category? = null,
     val firstName: String = "",
     /** Up to two letters for the avatar ("AQ" for Ana Quispe). */
     val initials: String = "",
     val district: String? = null,
-)
+) {
+    val loading: Boolean get() = load.isLoading
+
+    /** The shown feed comes from the cache, or the last refresh failed for lack of network. */
+    val offline: Boolean get() = load.isOffline
+
+    /** The last refresh failed; the feed already shown, if any, stays. */
+    val error: Boolean get() = load.failedWith != null
+}
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val getFeed: GetFeed,
     private val savedState: SavedStateHandle,
-    private val getSetupSummary: GetSetupSummary,
-    private val observeSession: ObserveSession,
+    private val getViewerIdentity: GetViewerIdentity,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(HomeUiState(selectedCategory = savedCategory()))
     val state = mutableState.asStateFlow()
@@ -46,17 +51,18 @@ class HomeViewModel @Inject constructor(
     init {
         refresh()
         viewModelScope.launch {
-            val summary = getSetupSummary()
-            val name = observeSession().first()?.user?.name.orEmpty()
+            val identity = getViewerIdentity()
             mutableState.update {
-                it.copy(firstName = summary.firstName, initials = initialsOf(name), district = summary.districtName)
+                it.copy(
+                    firstName = identity.firstName,
+                    initials = initialsOf(identity.name),
+                    district = identity.district,
+                )
             }
         }
     }
 
-    private fun savedCategory(): Category? = savedState.get<String>(CATEGORY_KEY)?.let { name ->
-        Category.entries.firstOrNull { it.name == name }
-    }
+    private fun savedCategory(): Category? = savedState.getEnum<Category>(CATEGORY_KEY)
 
     /** The "Todo" chip: no category filter. */
     fun selectAll() {
@@ -76,24 +82,17 @@ class HomeViewModel @Inject constructor(
     fun refresh() {
         if (feedJob?.isActive == true) return
         feedJob = viewModelScope.launch {
-            mutableState.update { it.copy(refreshing = it.feed != null, error = false) }
+            mutableState.update { it.copy(refreshing = it.feed != null, load = it.load.restarted()) }
             when (val result = getFeed()) {
                 is Outcome.Success -> mutableState.update {
                     it.copy(
-                        loading = false,
+                        load = LoadState.Content(fromCache = result.value.fromCache),
                         refreshing = false,
                         feed = result.value.value,
-                        offline = result.value.fromCache,
-                        error = false,
                     )
                 }
                 is Outcome.Failure -> mutableState.update {
-                    it.copy(
-                        loading = false,
-                        refreshing = false,
-                        offline = result.error == ItemsError.Offline,
-                        error = true,
-                    )
+                    it.copy(load = LoadState.Failed(result.error.toLoadFailure()), refreshing = false)
                 }
             }
         }

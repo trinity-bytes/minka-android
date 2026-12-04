@@ -1,8 +1,9 @@
 package com.trinitybytes.minka.features.exchanges.presentation
 
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
-import com.trinitybytes.minka.features.exchanges.domain.ClosingCode
 import com.trinitybytes.minka.features.exchanges.domain.CloseResult
+import com.trinitybytes.minka.features.exchanges.domain.ClosingCode
 import com.trinitybytes.minka.features.exchanges.domain.CodeEntry
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangeListing
@@ -15,13 +16,12 @@ import com.trinitybytes.minka.features.exchanges.domain.ExchangesRepository
 import com.trinitybytes.minka.features.exchanges.domain.Meeting
 import com.trinitybytes.minka.features.exchanges.domain.MeetingState
 import com.trinitybytes.minka.features.exchanges.domain.Message
-import com.trinitybytes.minka.features.exchanges.domain.PendingClose
 import com.trinitybytes.minka.features.exchanges.domain.Party
+import com.trinitybytes.minka.features.exchanges.domain.PendingClose
 import com.trinitybytes.minka.features.exchanges.domain.Rating
 import com.trinitybytes.minka.features.exchanges.domain.Reviews
 import com.trinitybytes.minka.features.exchanges.domain.SafePoint
 import com.trinitybytes.minka.features.items.domain.ListingStatus
-import com.trinitybytes.minka.features.items.domain.Loaded
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 
@@ -91,7 +91,13 @@ class FakeExchangesRepository : ExchangesRepository {
 
     override suspend fun accept(id: String) = change("accept", id, ExchangeStatus.COORDINATING)
 
-    override suspend fun reject(id: String) = change("reject", id, ExchangeStatus.REJECTED)
+    /** When set, rejections wait for it, so a test can act while the request is in flight. */
+    var rejectGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun reject(id: String): ExchangesOutcome<Exchange> {
+        rejectGate?.await()
+        return change("reject", id, ExchangeStatus.REJECTED)
+    }
 
     private fun change(call: String, id: String, status: ExchangeStatus): ExchangesOutcome<Exchange> {
         calls += "$call:$id"
@@ -102,7 +108,13 @@ class FakeExchangesRepository : ExchangesRepository {
         return Outcome.Success(exchanges[index])
     }
 
-    override suspend fun withdraw(id: String) = change("withdraw", id, ExchangeStatus.WITHDRAWN)
+    /** When set, withdrawals wait for it, so a test can act while the request is in flight. */
+    var withdrawGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun withdraw(id: String): ExchangesOutcome<Exchange> {
+        withdrawGate?.await()
+        return change("withdraw", id, ExchangeStatus.WITHDRAWN)
+    }
 
     override suspend fun cancel(id: String) = change("cancel", id, ExchangeStatus.CANCELLED)
 

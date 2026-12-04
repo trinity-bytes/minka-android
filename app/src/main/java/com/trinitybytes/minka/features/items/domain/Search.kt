@@ -33,8 +33,10 @@ data class Feed(
     val byInterest: List<Listing>,
 )
 
-/** A [value] and whether it was read from the device cache because the network was unavailable (Figma 2.05). */
-data class Loaded<out T>(
-    val value: T,
-    val fromCache: Boolean = false,
+/** A title that matches the typed text, with what the viewer needs to pick it (Figma 3.02). */
+data class SearchSuggestion(
+    val title: String,
+    val category: Category?,
+    /** Active listings near the viewer whose title contains [title]. */
+    val nearbyCount: Int,
 )

@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +52,7 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBar
 import com.trinitybytes.minka.core.designsystem.component.MinkaWavyProgress
 import com.trinitybytes.minka.core.designsystem.component.StrengthLevel
 import com.trinitybytes.minka.core.designsystem.component.formColumnWidth
+import com.trinitybytes.minka.core.designsystem.component.onFocusLost
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.auth.domain.ContactKind
@@ -305,62 +305,3 @@ private fun PasswordStrength.toLevel(): StrengthLevel = when (this) {
     PasswordStrength.Medium -> StrengthLevel.Medium
     PasswordStrength.Strong -> StrengthLevel.Strong
 }
-
-/** Calls [onLost] when the field had focus and loses it (1.13: "Errores por campo al salir de cada uno"). */
-@Composable
-private fun Modifier.onFocusLost(onLost: () -> Unit): Modifier {
-    // Remembered so a recomposition while typing does not forget that the field had focus.
-    val hadFocus = remember { BooleanArray(1) }
-    val lost by rememberUpdatedState(onLost)
-    return onFocusChanged { state ->
-        if (hadFocus[0] && !state.hasFocus) lost()
-        hadFocus[0] = state.hasFocus
-    }
-}
-
-@Composable
-private fun RegisterPreview(uiState: RegisterUiState) {
-    MinkaTheme {
-        RegisterContent(
-            uiState = uiState,
-            onBack = {},
-            onNameChange = {},
-            onContactChange = {},
-            onPasswordChange = {},
-            onConfirmPasswordChange = {},
-            onTermsChange = {},
-            onContactFocusLost = {},
-            onPasswordFocusLost = {},
-            onConfirmPasswordFocusLost = {},
-            onSubmit = {},
-            onMessageShown = {},
-            onRetry = {},
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun RegisterDataPreview() = RegisterPreview(
-    RegisterUiState(
-        name = "Ana Quispe",
-        contact = "ana.quispe@gmail.com",
-        password = "minka2026",
-        confirmPassword = "minka2026",
-        termsAccepted = true,
-    ),
-)
-
-@Preview
-@Composable
-private fun RegisterErrorsPreview() = RegisterPreview(
-    RegisterUiState(
-        name = "Ana Quispe",
-        contact = "ana.quispe@gmail.com",
-        password = "minka2026",
-        confirmPassword = "minka2025",
-        contactError = RegisterFieldError.ContactTaken,
-        confirmError = RegisterFieldError.PasswordMismatch,
-        termsError = true,
-    ),
-)
