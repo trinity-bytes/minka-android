@@ -16,7 +16,7 @@ class SearchListings @Inject constructor(private val repository: ItemsRepository
     suspend operator fun invoke(query: SearchQuery) = repository.search(query)
 }
 
-/** Titles that match the text being typed (Figma 3.03). */
+/** Titles that match the text being typed, each with its category and how many listings share it (Figma 3.03). */
 class GetSearchSuggestions @Inject constructor(private val repository: ItemsRepository) {
     suspend operator fun invoke(text: String) = repository.suggestions(text)
 }

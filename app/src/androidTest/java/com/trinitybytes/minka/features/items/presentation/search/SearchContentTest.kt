@@ -13,6 +13,7 @@ import com.trinitybytes.minka.features.items.domain.Condition
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.domain.OwnerSummary
+import com.trinitybytes.minka.features.items.domain.SearchSuggestion
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Rule

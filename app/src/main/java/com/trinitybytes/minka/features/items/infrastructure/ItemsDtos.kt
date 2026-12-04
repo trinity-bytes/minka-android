@@ -12,6 +12,7 @@ import com.trinitybytes.minka.features.items.domain.Reputation
 import com.trinitybytes.minka.features.items.domain.SavedDraft
 import com.trinitybytes.minka.features.items.domain.SearchQuery
 import com.trinitybytes.minka.features.items.domain.SearchSort
+import com.trinitybytes.minka.features.items.domain.SearchSuggestion
 import java.time.Instant
 import kotlinx.serialization.Serializable
 
@@ -153,6 +154,11 @@ data class SearchRequest(
 
 @Serializable
 data class TextRequest(val text: String)
+
+@Serializable
+data class SuggestionDto(val title: String, val category: String? = null, val nearbyCount: Int = 0) {
+    fun toDomain() = SearchSuggestion(title, category?.let(Category::valueOf), nearbyCount)
+}
 
 @Serializable
 data class StatusRequest(val status: String)

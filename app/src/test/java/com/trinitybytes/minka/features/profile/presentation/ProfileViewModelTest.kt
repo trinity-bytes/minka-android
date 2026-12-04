@@ -2,6 +2,7 @@ package com.trinitybytes.minka.features.profile.presentation
 
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.features.auth.application.ObserveSession
+import com.trinitybytes.minka.features.items.application.GetViewerIdentity
 import com.trinitybytes.minka.features.onboarding.FakeProfileRepository
 import com.trinitybytes.minka.features.onboarding.application.GetSetupSummary
 import com.trinitybytes.minka.features.onboarding.domain.ProfileError
@@ -29,7 +30,7 @@ class ProfileViewModelTest {
 
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = ProfileViewModel(ObserveSession(sessions), GetSetupSummary(sessions, profiles))
+    private fun viewModel() = ProfileViewModel(GetViewerIdentity(ObserveSession(sessions), GetSetupSummary(sessions, profiles)))
 
     @Test fun `shows the name, initials and district of the signed-in user`() = runTest(dispatcher) {
         val model = viewModel()

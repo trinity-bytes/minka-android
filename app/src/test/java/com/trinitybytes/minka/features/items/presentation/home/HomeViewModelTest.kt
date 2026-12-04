@@ -3,11 +3,13 @@ package com.trinitybytes.minka.features.items.presentation.home
 import androidx.lifecycle.SavedStateHandle
 import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
+import com.trinitybytes.minka.core.presentation.LoadState
 import com.trinitybytes.minka.features.auth.application.ObserveSession
 import com.trinitybytes.minka.features.auth.domain.Session
 import com.trinitybytes.minka.features.auth.domain.SessionStore
 import com.trinitybytes.minka.features.auth.domain.User
 import com.trinitybytes.minka.features.items.application.GetFeed
+import com.trinitybytes.minka.features.items.application.GetViewerIdentity
 import com.trinitybytes.minka.features.items.domain.Category
 import com.trinitybytes.minka.features.items.domain.Feed
 import com.trinitybytes.minka.features.items.domain.ItemsError
@@ -59,7 +61,7 @@ class HomeViewModelTest {
         override suspend fun clear() = Unit
     }
     private fun model(handle: SavedStateHandle = SavedStateHandle()) =
-        HomeViewModel(GetFeed(repository), handle, summary, ObserveSession(observedSessions))
+        HomeViewModel(GetFeed(repository), handle, GetViewerIdentity(ObserveSession(observedSessions), summary))
 
     @Before fun setup() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
@@ -75,7 +77,7 @@ class HomeViewModelTest {
         val viewModel = model()
         assertEquals(HomeUiState(), viewModel.state.value)
         advanceUntilIdle()
-        assertEquals(HomeUiState(loading = false, feed = Feed(emptyList(), emptyList())), viewModel.state.value)
+        assertEquals(HomeUiState(load = LoadState.Content(), feed = Feed(emptyList(), emptyList())), viewModel.state.value)
     }
 
     @Test fun `cached feed remains visible offline`() = runTest(dispatcher) {

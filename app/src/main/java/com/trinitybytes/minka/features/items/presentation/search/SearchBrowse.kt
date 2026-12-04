@@ -29,6 +29,7 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaListGroup
 import com.trinitybytes.minka.core.designsystem.component.MinkaListItem
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.Category
+import com.trinitybytes.minka.features.items.domain.SearchSuggestion
 import com.trinitybytes.minka.features.items.presentation.component.ItemCategories
 import com.trinitybytes.minka.features.items.presentation.component.labelRes
 

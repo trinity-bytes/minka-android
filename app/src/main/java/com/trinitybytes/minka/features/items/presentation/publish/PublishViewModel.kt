@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
 /** The Publicar flow (Figma 5.01–5.11): a draft that grows page by page until it is published. */
@@ -242,8 +244,7 @@ class PublishViewModel @AssistedInject constructor(
         baseline = ListingDraft()
         draftId = null
         savedStateHandle.clearForm()
-        _uiState.value = PublishUiState()
-        persist()
+        change { PublishUiState() }
         prefillDistrict()
     }
 
@@ -292,7 +293,7 @@ class PublishViewModel @AssistedInject constructor(
                 draftId = null
                 baseline = draft
                 savedStateHandle.clearForm()
-                _uiState.value = _uiState.value.copy(phase = PublishPhase.Published, published = result.value)
+                _uiState.update { it.copy(phase = PublishPhase.Published, published = result.value) }
             }
             is Outcome.Failure -> backToReview(PublishMessage.PublishFailed)
         }
@@ -327,13 +328,9 @@ class PublishViewModel @AssistedInject constructor(
 
     private fun show(overlay: PublishOverlay) = change { it.copy(overlay = overlay) }
 
-    private fun change(transform: (PublishUiState) -> PublishUiState) {
-        _uiState.value = transform(_uiState.value)
-        persist()
-    }
+    private fun change(transform: (PublishUiState) -> PublishUiState) = persist(_uiState.updateAndGet(transform))
 
-    private fun persist() {
-        val state = _uiState.value
+    private fun persist(state: PublishUiState) {
         if (state.phase == PublishPhase.Published) return
         savedStateHandle.saveForm(state.draft, baseline, state.page, draftId, state.returnToReview)
     }

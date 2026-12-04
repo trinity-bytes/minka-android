@@ -3,13 +3,11 @@ package com.trinitybytes.minka.features.profile.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trinitybytes.minka.core.designsystem.component.initialsOf
-import com.trinitybytes.minka.features.auth.application.ObserveSession
-import com.trinitybytes.minka.features.onboarding.application.GetSetupSummary
+import com.trinitybytes.minka.features.items.application.GetViewerIdentity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -24,18 +22,17 @@ data class ProfileUiState(
 /** The signed-in user's own profile (Figma 11.01): who they are, from the session and the setup profile. */
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    private val observeSession: ObserveSession,
-    private val getSetupSummary: GetSetupSummary,
+    private val getViewerIdentity: GetViewerIdentity,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ProfileUiState())
     val state = mutableState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            val name = observeSession().first()?.user?.name.orEmpty()
-            mutableState.update { it.copy(name = name, initials = initialsOf(name)) }
-            val district = getSetupSummary().districtName
-            mutableState.update { it.copy(district = district) }
+            val identity = getViewerIdentity()
+            mutableState.update {
+                it.copy(name = identity.name, initials = initialsOf(identity.name), district = identity.district)
+            }
         }
     }
 }

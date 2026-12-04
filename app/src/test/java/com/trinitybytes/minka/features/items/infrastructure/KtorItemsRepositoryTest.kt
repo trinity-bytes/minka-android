@@ -178,9 +178,20 @@ class KtorItemsRepositoryTest {
 
     @Test
     fun `suggestions follow matching titles and a blank text suggests nothing`() = runTest {
-        assertTrue("Juego de platos de cerámica" in repository.suggestions("cerámica").value())
+        val suggestions = repository.suggestions("cerámica").value()
+        assertTrue("Juego de platos de cerámica" in suggestions.map { it.title })
         assertTrue(repository.suggestions("").value().isEmpty())
         assertTrue(repository.suggestions("zzz").value().isEmpty())
+    }
+
+    @Test
+    fun `a suggestion carries the category of its nearest listing and how many listings share its title`() = runTest {
+        val plates = repository.suggestions("cerámica").value().first { it.title == "Juego de platos de cerámica" }
+        val sharing = repository.search(SearchQuery(text = "cerámica")).value()
+            .filter { it.title.contains(plates.title, ignoreCase = true) }
+        assertTrue(sharing.isNotEmpty())
+        assertEquals(sharing.size, plates.nearbyCount)
+        assertEquals(sharing.first().category, plates.category)
     }
 
     @Test

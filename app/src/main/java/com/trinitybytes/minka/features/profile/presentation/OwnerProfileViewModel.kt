@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trinitybytes.minka.core.designsystem.component.initialsOf
 import com.trinitybytes.minka.core.domain.Outcome
+import com.trinitybytes.minka.core.presentation.LoadFailure
+import com.trinitybytes.minka.core.presentation.LoadState
 import com.trinitybytes.minka.features.exchanges.application.BlockPerson
 import com.trinitybytes.minka.features.exchanges.application.GetBlockedPeople
 import com.trinitybytes.minka.features.exchanges.application.GetReviews
@@ -11,8 +13,8 @@ import com.trinitybytes.minka.features.exchanges.application.UnblockPerson
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesOutcome
 import com.trinitybytes.minka.features.exchanges.domain.Reviews
 import com.trinitybytes.minka.features.items.application.GetOwnerProfile
-import com.trinitybytes.minka.features.items.domain.ItemsError
 import com.trinitybytes.minka.features.items.domain.OwnerProfile
+import com.trinitybytes.minka.features.items.presentation.toLoadFailure
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -27,11 +29,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class OwnerProfileUiState(
-    val loading: Boolean = true,
+    val load: LoadState = LoadState.Loading,
     val profile: OwnerProfile? = null,
-    val notFound: Boolean = false,
-    val offline: Boolean = false,
-    val error: Boolean = false,
     /** Whether the viewer blocked this person (11.14, D8); null until known, which hides the menu item. */
     val blocked: Boolean? = null,
     /** "Bloquear" or "Desbloquear" is being sent. */
@@ -43,6 +42,14 @@ data class OwnerProfileUiState(
 ) {
     /** Up to two letters for the avatar of the owner. */
     val initials: String get() = profile?.owner?.name?.let(::initialsOf).orEmpty()
+
+    val loading: Boolean get() = load.isLoading
+
+    val notFound: Boolean get() = load.failedWith == LoadFailure.NotFound
+
+    val offline: Boolean get() = load.failedWith == LoadFailure.Offline
+
+    val error: Boolean get() = load.failedWith == LoadFailure.Unexpected
 }
 
 /** The two tabs of 11.02. */
@@ -133,20 +140,15 @@ class OwnerProfileViewModel @AssistedInject constructor(
     fun refresh() {
         viewModelScope.launch {
             mutableState.update {
-                it.copy(loading = it.profile == null, notFound = false, offline = false, error = false)
+                it.copy(load = if (it.profile == null) LoadState.Loading else LoadState.Content())
             }
             when (val result = getOwnerProfile(ownerId)) {
                 is Outcome.Success -> {
-                    mutableState.update { it.copy(loading = false, profile = result.value) }
+                    mutableState.update { it.copy(load = LoadState.Content(), profile = result.value) }
                     loadBlocked()
                 }
                 is Outcome.Failure -> mutableState.update {
-                    it.copy(
-                        loading = false,
-                        notFound = result.error == ItemsError.NotFound,
-                        offline = result.error == ItemsError.Offline,
-                        error = result.error != ItemsError.NotFound && result.error != ItemsError.Offline,
-                    )
+                    it.copy(load = LoadState.Failed(result.error.toLoadFailure()))
                 }
             }
         }
