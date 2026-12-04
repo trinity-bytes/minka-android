@@ -113,10 +113,12 @@ data class ClosingUiState(
     val stage: ClosingStage get() {
         val current = exchange ?: return if (loading) ClosingStage.LOADING else ClosingStage.UNAVAILABLE
         return when {
-            savedOffline || current.localClose == LocalCloseState.PENDING_SYNC -> ClosingStage.SAVED_OFFLINE
             current.localClose == LocalCloseState.SYNC_FAILED -> ClosingStage.SYNC_FAILED
+            current.localClose == LocalCloseState.PENDING_SYNC -> ClosingStage.SAVED_OFFLINE
             current.status == ExchangeStatus.COMPLETED -> ClosingStage.COMPLETED
             current.isBlocked || !current.canClose -> ClosingStage.UNAVAILABLE
+            // Saved a moment ago: bridges the poll that still predates the save, never a newer observation.
+            savedOffline && !viewerConfirmed -> ClosingStage.SAVED_OFFLINE
             viewerConfirmed -> ClosingStage.WAITING
             entry != null || counterpartConfirmed -> ClosingStage.CONFIRM
             mode == ClosingMode.SCAN -> ClosingStage.SCAN

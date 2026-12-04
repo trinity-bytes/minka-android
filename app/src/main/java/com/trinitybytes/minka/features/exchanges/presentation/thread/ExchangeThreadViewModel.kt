@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.features.exchanges.presentation.thread
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trinitybytes.minka.core.domain.Outcome
@@ -168,6 +169,7 @@ class ExchangeThreadViewModel @AssistedInject constructor(
     private val withdrawMeeting: WithdrawMeeting,
     private val blockInExchange: BlockInExchange,
     private val unblockPerson: UnblockPerson,
+    private val saved: SavedStateHandle,
     private val drafts: ChatDrafts,
     private val clock: Clock,
     private val zone: ZoneId,
@@ -180,7 +182,7 @@ class ExchangeThreadViewModel @AssistedInject constructor(
 
     private val id get() = route.exchangeId
     private val retries = MutableStateFlow(0)
-    private val local = MutableStateFlow(Local(draft = drafts[route.exchangeId]))
+    private val local = MutableStateFlow(Local(draft = saved.get<String>(DRAFT_KEY) ?: drafts[route.exchangeId]))
     private var remoteSeq = 0
     private var nextLocalId = 0
     private var withdrawJob: Job? = null
@@ -256,6 +258,7 @@ class ExchangeThreadViewModel @AssistedInject constructor(
 
     fun onDraftChange(text: String) {
         drafts[id] = text
+        saved[DRAFT_KEY] = text
         local.update { it.copy(draft = text) }
     }
 
@@ -265,6 +268,7 @@ class ExchangeThreadViewModel @AssistedInject constructor(
         if (text.isEmpty() || !state.value.canCompose) return
         val message = OutgoingMessage("local-${nextLocalId++}", text, DeliveryState.SENDING)
         drafts[id] = ""
+        saved[DRAFT_KEY] = ""
         local.update { it.copy(draft = "", outgoing = it.outgoing + message) }
         deliver(message)
     }
@@ -512,5 +516,8 @@ class ExchangeThreadViewModel @AssistedInject constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+
+        /** The composer text survives process death for the open thread; [ChatDrafts] keeps it across threads. */
+        const val DRAFT_KEY = "draft"
     }
 }

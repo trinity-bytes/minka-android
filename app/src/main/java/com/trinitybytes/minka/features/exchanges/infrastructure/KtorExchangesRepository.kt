@@ -39,6 +39,8 @@ import java.time.Instant
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Exchanges over the Ktor client. The list and threads are network-first with the [ExchangesCache] as offline
@@ -171,8 +173,11 @@ class KtorExchangesRepository @Inject constructor(
         return safely { cache.pendingCloses(session.user.id) }.orEmpty().map { it.toDomain() }
     }
 
-    override suspend fun syncPendingCloses(): List<PendingClose> {
-        val session = sessions.session.first() ?: return emptyList()
+    /** The list and an open thread both flush: one flush at a time, so no attempt is counted twice. */
+    private val flushLock = Mutex()
+
+    override suspend fun syncPendingCloses(): List<PendingClose> = flushLock.withLock {
+        val session = sessions.session.first() ?: return@withLock emptyList()
         val viewer = session.user.id
         val pending = safely { cache.pendingCloses(viewer) }.orEmpty()
         val remaining = pending.mapNotNull { close ->
@@ -191,7 +196,7 @@ class KtorExchangesRepository @Inject constructor(
             }
         }
         safely { cache.savePendingCloses(viewer, remaining) }
-        return remaining.map { it.toDomain() }
+        remaining.map { it.toDomain() }
     }
 
     override suspend fun rate(id: String, rating: Rating): ExchangesOutcome<Exchange> {

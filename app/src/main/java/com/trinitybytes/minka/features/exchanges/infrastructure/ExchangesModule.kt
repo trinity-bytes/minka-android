@@ -27,6 +27,7 @@ import javax.inject.Singleton
 abstract class ExchangesModule {
 
     @Binds
+    @Singleton
     abstract fun bindExchangesRepository(repository: KtorExchangesRepository): ExchangesRepository
 
     companion object {

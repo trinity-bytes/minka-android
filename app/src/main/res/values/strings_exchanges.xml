@@ -229,6 +229,10 @@
     <string name="points_row_meta">%1$s · %2$s · %3$s</string>
     <string name="points_row_meta_short">%1$s · %2$s</string>
     <string name="points_hours_note">Fuera de horario te sugerimos otro punto abierto.</string>
+    <string name="points_detail_open">%1$s · abierto de %2$s a %3$s</string>
+    <string name="points_detail_open_always">%1$s · abierto 24 h</string>
+    <string name="points_detail_why">Por qué es seguro</string>
+    <string name="points_detail_empty">Elige un punto para ver por qué es seguro.</string>
     <string name="points_confirm">Proponer este punto</string>
     <string name="points_loading">Cargando puntos seguros</string>
     <string name="when_title">¿Cuándo se ven?</string>

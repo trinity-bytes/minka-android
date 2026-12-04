@@ -78,28 +78,30 @@ class MockExchangesServer(
         route(HttpMethod.Get, "me/proposals/{listingId}") { call, user ->
             myPendingProposal(user, call.pathParam("listingId"))
         },
-        route(HttpMethod.Post, "exchanges/{id}/acceptance") { call, user -> accept(user, call.pathParam("id")) },
-        route(HttpMethod.Post, "exchanges/{id}/rejection") { call, user -> reject(user, call.pathParam("id")) },
-        route(HttpMethod.Post, "exchanges/{id}/withdrawal") { call, user -> withdraw(user, call.pathParam("id")) },
+        gatedRoute(HttpMethod.Post, "exchanges/{id}/acceptance") { call, user -> accept(user, call.pathParam("id")) },
+        gatedRoute(HttpMethod.Post, "exchanges/{id}/rejection") { call, user -> reject(user, call.pathParam("id")) },
+        gatedRoute(HttpMethod.Post, "exchanges/{id}/withdrawal") { call, user -> withdraw(user, call.pathParam("id")) },
         route(HttpMethod.Post, "exchanges/{id}/cancellation") { call, user -> cancel(user, call.pathParam("id")) },
-        route(HttpMethod.Post, "exchanges/{id}/messages") { call, user ->
+        gatedRoute(HttpMethod.Post, "exchanges/{id}/messages") { call, user ->
             sendMessage(user, call.pathParam("id"), call.body<MessageRequest>().text)
         },
         route(HttpMethod.Get, "safe-points") { _, _ -> MockReply.json(HttpStatusCode.OK, SAFE_POINTS) },
-        route(HttpMethod.Post, "exchanges/{id}/meetings") { call, user ->
+        gatedRoute(HttpMethod.Post, "exchanges/{id}/meetings") { call, user ->
             proposeMeeting(user, call.pathParam("id"), call.body())
         },
-        route(HttpMethod.Post, "exchanges/{id}/meetings/{meetingId}/acceptance") { call, user ->
+        gatedRoute(HttpMethod.Post, "exchanges/{id}/meetings/{meetingId}/acceptance") { call, user ->
             answerMeeting(user, call.pathParam("id"), call.pathParam("meetingId"), accept = true)
         },
-        route(HttpMethod.Post, "exchanges/{id}/meetings/{meetingId}/withdrawal") { call, user ->
+        gatedRoute(HttpMethod.Post, "exchanges/{id}/meetings/{meetingId}/withdrawal") { call, user ->
             answerMeeting(user, call.pathParam("id"), call.pathParam("meetingId"), accept = false)
         },
-        route(HttpMethod.Get, "exchanges/{id}/closing") { call, user -> closingCode(user, call.pathParam("id")) },
-        route(HttpMethod.Post, "exchanges/{id}/closing") { call, user ->
+        gatedRoute(HttpMethod.Get, "exchanges/{id}/closing") { call, user -> closingCode(user, call.pathParam("id")) },
+        gatedRoute(HttpMethod.Post, "exchanges/{id}/closing") { call, user ->
             confirmClose(user, call.pathParam("id"), call.body<ConfirmCloseRequest>().code)
         },
-        route(HttpMethod.Post, "exchanges/{id}/review") { call, user -> rate(user, call.pathParam("id"), call.body()) },
+        gatedRoute(HttpMethod.Post, "exchanges/{id}/review") { call, user ->
+            rate(user, call.pathParam("id"), call.body())
+        },
         route(HttpMethod.Get, "people/{id}/reviews") { call, _ ->
             MockReply.json(HttpStatusCode.OK, reviews.reviewsOf(call.pathParam("id")))
         },
@@ -120,6 +122,18 @@ class MockExchangesServer(
                 settle(user)
                 handler(call, user)
             }
+        }
+
+    /**
+     * The one block gate (D8, L3): a route that changes an exchange answers 403 "blocked" while either side blocks
+     * the other. Only cancelling and reading use [route], so nobody stays stuck with reserved listings.
+     */
+    private fun gatedRoute(method: HttpMethod, path: String, handler: suspend (MockCall, String) -> MockReply) =
+        route(method, path) { call, user ->
+            val refused = document.read { db ->
+                db.find(user, call.pathParam("id"))?.let { db.blockedBetween(it.ownerId, it.proposerId) } == true
+            }
+            if (refused) blocked() else handler(call, user)
         }
 
     // region Reads
@@ -203,7 +217,6 @@ class MockExchangesServer(
         return act(user, id) { db, exchange, role, effects ->
             when {
                 role != ExchangeRole.OWNER || exchange.status != ExchangeStatus.PENDING -> invalidState()
-                db.blockedBetween(exchange.ownerId, exchange.proposerId) -> blocked()
                 exchange.listingIds.any { statuses[it] != ListingStatus.ACTIVE } ->
                     error(HttpStatusCode.Conflict, ExchangesErrorCodes.LISTING_UNAVAILABLE)
                 else -> null.also { acceptIn(db, exchange, effects) }
@@ -251,7 +264,6 @@ class MockExchangesServer(
             val exchange = db.find(user, id) ?: return@update Failure(notFound())
             val role = exchange.roleOf(user)!!
             when {
-                db.blockedBetween(exchange.ownerId, exchange.proposerId) -> Failure(blocked())
                 exchange.status.isFinal -> Failure(invalidState())
                 else -> {
                     val message = exchange.text(role, text, clock.millis())
@@ -273,7 +285,6 @@ class MockExchangesServer(
         if (SAFE_POINTS.none { it.id == request.pointId } || request.at <= clock.millis()) return invalid()
         return act(user, id) { db, exchange, role, _ ->
             when {
-                db.blockedBetween(exchange.ownerId, exchange.proposerId) -> blocked()
                 exchange.status != ExchangeStatus.COORDINATING && exchange.status != ExchangeStatus.MEETING_FIXED ->
                     invalidState()
                 else -> {
@@ -299,7 +310,6 @@ class MockExchangesServer(
             val meeting = exchange.meeting?.takeIf { it.id == meetingId && it.state == MeetingState.PROPOSED }
             val allowed = if (accept) meeting?.proposedBy == role.other else meeting?.proposedBy == role
             when {
-                db.blockedBetween(exchange.ownerId, exchange.proposerId) -> blocked()
                 meeting == null || !allowed || exchange.status != ExchangeStatus.COORDINATING -> invalidState()
                 accept -> null.also { exchange.acceptMeeting(role, clock.millis()) }
                 else -> {
@@ -319,7 +329,6 @@ class MockExchangesServer(
             val exchange = db.find(user, id) ?: return@update Failure(notFound())
             val role = exchange.roleOf(user)!!
             when {
-                db.blockedBetween(exchange.ownerId, exchange.proposerId) -> Failure(blocked())
                 exchange.status != ExchangeStatus.MEETING_FIXED && exchange.status != ExchangeStatus.CLOSING ->
                     Failure(invalidState())
                 else -> {
@@ -344,7 +353,6 @@ class MockExchangesServer(
         val code = rawCode?.let { ClosingCodes.normalize(it) ?: return wrongCode() }
         return act(user, id) { db, exchange, role, effects ->
             when {
-                db.blockedBetween(exchange.ownerId, exchange.proposerId) -> blocked()
                 role in exchange.confirmedBy &&
                     (exchange.status == ExchangeStatus.CLOSING || exchange.status == ExchangeStatus.COMPLETED) -> null
                 exchange.status != ExchangeStatus.MEETING_FIXED && exchange.status != ExchangeStatus.CLOSING ->

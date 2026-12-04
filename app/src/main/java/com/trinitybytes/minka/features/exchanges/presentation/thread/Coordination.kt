@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -70,6 +71,7 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaButtonSize
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonStyle
 import com.trinitybytes.minka.core.designsystem.component.MinkaFilterChip
 import com.trinitybytes.minka.core.designsystem.component.MinkaLoadingIndicator
+import com.trinitybytes.minka.core.designsystem.component.isExpandedWindow
 import com.trinitybytes.minka.core.designsystem.theme.MinkaElevation
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
@@ -359,44 +361,119 @@ fun SafePointsScreen(
                 )
             }
         }
-        if (points == null) {
-            val loading = stringResource(R.string.points_loading)
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                MinkaLoadingIndicator(Modifier.semantics { contentDescription = loading })
+        val selected = shown.firstOrNull { it.id == planner.pointId }
+        if (isExpandedWindow()) {
+            // E1 (Figma 528:10951): the points on the left, why the chosen one is safe and the action on the right.
+            Row(
+                Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
+                horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s16),
+            ) {
+                PointList(points, shown, planner, onSelect, Modifier.weight(0.45f).fillMaxHeight())
+                PointDetail(
+                    selected,
+                    onConfirm,
+                    Modifier.weight(0.55f).fillMaxHeight().padding(end = MinkaSpacing.s16, bottom = MinkaSpacing.s16),
+                )
             }
         } else {
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth().selectableGroup(),
-                contentPadding = PaddingValues(horizontal = MinkaSpacing.s16, vertical = MinkaSpacing.s4),
-                verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
+            PointList(points, shown, planner, onSelect, Modifier.weight(1f).fillMaxWidth())
+            MinkaButton(
+                stringResource(R.string.points_confirm),
+                onClick = onConfirm,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(MinkaSpacing.s16),
+                enabled = selected != null,
+                size = MinkaButtonSize.Large,
+            )
+        }
+    }
+}
+
+/** The selectable points of 6.09, or the loading indicator while the catalog arrives. */
+@Composable
+private fun PointList(
+    points: List<SafePoint>?,
+    shown: List<SafePoint>,
+    planner: MeetingPlanner,
+    onSelect: (String) -> Unit,
+    modifier: Modifier,
+) {
+    if (points == null) {
+        val loading = stringResource(R.string.points_loading)
+        Box(modifier, contentAlignment = Alignment.Center) {
+            MinkaLoadingIndicator(Modifier.semantics { contentDescription = loading })
+        }
+        return
+    }
+    LazyColumn(
+        modifier.selectableGroup(),
+        contentPadding = PaddingValues(horizontal = MinkaSpacing.s16, vertical = MinkaSpacing.s4),
+        verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
+    ) {
+        items(shown, key = { it.id }, contentType = { "point" }) { point ->
+            PointRow(point, selected = point.id == planner.pointId) { onSelect(point.id) }
+        }
+        item(key = "note", contentType = "note") {
+            Row(
+                Modifier.padding(vertical = MinkaSpacing.s8),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
             ) {
-                items(shown, key = { it.id }, contentType = { "point" }) { point ->
-                    PointRow(point, selected = point.id == planner.pointId) { onSelect(point.id) }
-                }
-                item(key = "note", contentType = "note") {
-                    Row(
-                        Modifier.padding(vertical = MinkaSpacing.s8),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
-                    ) {
-                        Icon(Icons.Rounded.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            stringResource(R.string.points_hours_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                Icon(Icons.Rounded.Schedule, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.points_hours_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** E1: the detail pane of the chosen point on expanded windows; it carries "Proponer este punto". */
+@Composable
+private fun PointDetail(point: SafePoint?, onConfirm: () -> Unit, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier
+            .background(MinkaTheme.colors.raised, MaterialTheme.shapes.extraLarge)
+            .padding(MinkaSpacing.s24),
+        verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16),
+    ) {
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s12)) {
+            if (point == null) {
+                Text(
+                    stringResource(R.string.points_detail_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = scheme.onSurfaceVariant,
+                )
+            } else {
+                val range = point.hoursRange()
+                PlaceIcon()
+                Text(point.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+                Text(
+                    if (range != null) {
+                        stringResource(R.string.points_detail_open, point.district, range.first, range.second)
+                    } else {
+                        stringResource(R.string.points_detail_open_always, point.district)
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = scheme.onSurfaceVariant,
+                )
+                MinkaBadge(stringResource(R.string.points_safe))
+                point.note?.let {
+                    Text(stringResource(R.string.points_detail_why), style = MaterialTheme.typography.titleSmall)
+                    Text(it, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
                 }
             }
         }
         MinkaButton(
             stringResource(R.string.points_confirm),
             onClick = onConfirm,
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(MinkaSpacing.s16),
-            enabled = planner.pointId != null && shown.any { it.id == planner.pointId },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = point != null,
             size = MinkaButtonSize.Large,
         )
     }

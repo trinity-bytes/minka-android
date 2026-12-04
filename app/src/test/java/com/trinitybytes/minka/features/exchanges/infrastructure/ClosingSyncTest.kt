@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.features.exchanges.infrastructure
 
+import com.trinitybytes.minka.features.exchanges.application.ObserveExchangeThread
 import com.trinitybytes.minka.features.exchanges.application.ObserveExchanges
 import com.trinitybytes.minka.features.exchanges.application.RetryClose
 import com.trinitybytes.minka.features.exchanges.domain.CloseResult
@@ -60,6 +61,25 @@ class ClosingSyncTest {
         val synced = list.single { it.id == exchange.id }
         assertEquals(ExchangeStatus.CLOSING, synced.status)
         assertNull(synced.localClose)
+    }
+
+    @Test
+    fun `an open thread sends a close saved offline once the connection is back`() = runTest {
+        val exchange = meetingFixed()
+        val payload = luciaPayload(exchange.id)
+        harness.offline = true
+        assertEquals(CloseResult.PendingSync, repository.confirmClose(exchange.id, CodeEntry.Scanned(payload)).ok())
+        assertEquals(
+            LocalCloseState.PENDING_SYNC,
+            ObserveExchangeThread(repository)(exchange.id).first().ok().value.exchange.localClose,
+        )
+        harness.offline = false
+
+        val thread = ObserveExchangeThread(repository)(exchange.id).first().ok().value
+
+        assertTrue(repository.pendingCloses().isEmpty())
+        assertEquals(ExchangeStatus.CLOSING, thread.exchange.status)
+        assertNull(thread.exchange.localClose)
     }
 
     @Test

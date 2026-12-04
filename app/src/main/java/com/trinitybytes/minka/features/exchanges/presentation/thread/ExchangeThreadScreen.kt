@@ -741,4 +741,3 @@ private fun AnswerBar(acting: Boolean, onAccept: () -> Unit, onReject: () -> Uni
 private const val StackedFontScale = 1.5f
 
 private val ChatItem.mine: Boolean get() = (this as? ChatItem.Text)?.mine == true
-

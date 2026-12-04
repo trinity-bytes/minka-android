@@ -62,13 +62,17 @@ class GetExchangeThread @Inject constructor(private val repository: ExchangesRep
     suspend operator fun invoke(id: String) = repository.thread(id)
 }
 
-/** The open thread, fetched now and then every [every] while the chat is visible (D10: polling). */
+/**
+ * The open thread, fetched now and then every [every] while the chat is visible (D10: polling). Like the list, each
+ * fetch first sends the closes confirmed offline, so 6.15 moves on without leaving the closing screen.
+ */
 class ObserveExchangeThread @Inject constructor(private val repository: ExchangesRepository) {
     operator fun invoke(
         id: String,
         every: Duration = EXCHANGES_POLL_INTERVAL,
     ): Flow<ExchangesOutcome<Loaded<ExchangeThread>>> = flow {
         while (true) {
+            repository.syncPendingCloses()
             emit(repository.thread(id))
             delay(every)
         }

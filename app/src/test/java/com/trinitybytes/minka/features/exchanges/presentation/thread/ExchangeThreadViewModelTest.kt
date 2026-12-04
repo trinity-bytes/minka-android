@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.features.exchanges.presentation.thread
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.trinitybytes.minka.features.exchanges.application.AcceptMeeting
 import com.trinitybytes.minka.features.exchanges.application.AcceptProposal
@@ -65,7 +66,11 @@ class ExchangeThreadViewModelTest {
 
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun model(id: String) = ExchangeThreadViewModel(
+    private fun model(
+        id: String,
+        handle: SavedStateHandle = SavedStateHandle(),
+        chatDrafts: ChatDrafts = drafts,
+    ) = ExchangeThreadViewModel(
         ExchangeThreadRoute(id),
         ObserveExchangeThread(repository),
         AcceptProposal(repository),
@@ -78,13 +83,18 @@ class ExchangeThreadViewModelTest {
         WithdrawMeeting(repository),
         BlockInExchange(repository),
         UnblockPerson(repository),
-        drafts,
+        handle,
+        chatDrafts,
         clock,
         lima,
     )
 
-    private fun TestScope.started(id: String = "ex"): ExchangeThreadViewModel {
-        val model = model(id)
+    private fun TestScope.started(
+        id: String = "ex",
+        handle: SavedStateHandle = SavedStateHandle(),
+        chatDrafts: ChatDrafts = drafts,
+    ): ExchangeThreadViewModel {
+        val model = model(id, handle, chatDrafts)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
         runCurrent()
         return model
@@ -221,6 +231,28 @@ class ExchangeThreadViewModelTest {
         runCurrent()
         assertTrue(model.state.value.timeline.none { it is ChatItem.Outgoing })
         assertEquals(1, repository.calls.count { it.startsWith("send") })
+    }
+
+    @Test fun `the draft of the open thread survives process death through the saved state`() = runTest(dispatcher) {
+        repository.exchanges += exchange("ex", status = ExchangeStatus.COORDINATING)
+        val handle = SavedStateHandle()
+        val before = started("ex", handle)
+        before.onDraftChange("Llego en 10 minutos")
+        // The process dies: the in-memory drafts are gone, the saved state comes back as a new handle.
+        val restored = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+        val after = started("ex", restored, ChatDrafts())
+        assertEquals("Llego en 10 minutos", after.state.value.draft)
+    }
+
+    @Test fun `sending clears the saved draft too`() = runTest(dispatcher) {
+        repository.exchanges += exchange("ex", status = ExchangeStatus.COORDINATING)
+        val handle = SavedStateHandle()
+        val model = started("ex", handle)
+        model.onDraftChange("Hola")
+        model.send()
+        runCurrent()
+        val restored = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+        assertEquals("", started("ex", restored, ChatDrafts()).state.value.draft)
     }
 
     @Test fun `the draft is kept per exchange, also after leaving the thread`() = runTest(dispatcher) {
