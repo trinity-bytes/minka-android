@@ -141,7 +141,7 @@ private fun FiltersButton(activeCount: Int, onClick: () -> Unit) {
 internal fun ResultsList(
     results: List<Listing>,
     selectedId: String?,
-    onOpenListing: (String) -> Unit,
+    onOpenListing: (Listing) -> Unit,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -161,7 +161,7 @@ internal fun ResultsList(
         items(results, key = { it.id }, contentType = { "listing" }) { listing ->
             ListingCard(
                 listing = listing,
-                onClick = { onOpenListing(listing.id) },
+                onClick = { onOpenListing(listing) },
                 modifier = Modifier.fillMaxWidth(),
                 layout = ListingCardLayout.Row,
                 selected = listing.id == selectedId,

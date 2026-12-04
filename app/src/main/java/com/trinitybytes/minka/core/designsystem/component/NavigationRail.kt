@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -32,7 +31,7 @@ fun MinkaNavigationRail(
                 selected = item.selected,
                 onClick = item.onClick,
                 icon = { MinkaNavigationIcon(item) },
-                label = { Text(item.label) },
+                label = { MinkaNavigationLabel(item.label) },
                 colors = NavigationRailItemDefaults.colors(
                     indicatorColor = colors.indicator,
                     selectedIconColor = colors.selectedIcon,

@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.Category
+import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.presentation.component.StateCrossfade
 import com.trinitybytes.minka.navigation.LocalOpenListingId
 import com.trinitybytes.minka.navigation.LocalShellExpanded
@@ -57,7 +58,7 @@ internal class SearchActions(
  */
 @Composable
 fun SearchScreen(
-    onOpenListing: (String) -> Unit,
+    onOpenListing: (Listing) -> Unit,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -97,7 +98,7 @@ fun SearchScreen(
 internal fun SearchContent(
     state: SearchUiState,
     actions: SearchActions,
-    onOpenListing: (String) -> Unit,
+    onOpenListing: (Listing) -> Unit,
     focusRequest: Int = 0,
     expanded: Boolean = false,
 ) {
@@ -183,7 +184,7 @@ private fun ResultsContent(
     state: SearchUiState,
     actions: SearchActions,
     selectedId: String?,
-    onOpenListing: (String) -> Unit,
+    onOpenListing: (Listing) -> Unit,
     bottomPadding: Dp,
 ) {
     Column(

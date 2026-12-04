@@ -5,7 +5,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,12 +49,26 @@ class ListingDetailScreenTest {
         distanceKm = 1.2,
     )
 
-    private fun show(state: DetailUiState, actions: DetailActions = DetailActions()) {
+    private fun show(state: DetailUiState, actions: DetailActions = DetailActions(), coverPhoto: String? = null) {
         compose.setContent {
             MinkaTheme {
-                ListingDetailContent(state, actions, SnackbarHostState(), now)
+                ListingDetailContent(state, actions, SnackbarHostState(), now, coverPhoto = coverPhoto)
             }
         }
+    }
+
+    @Test
+    fun theLoadingDetailShowsTheCoverPassedFromTheCard() {
+        show(DetailUiState(phase = DetailPhase.Loading), coverPhoto = "none")
+
+        compose.onNodeWithTag("detail-cover").assertIsDisplayed()
+    }
+
+    @Test
+    fun theLoadingDetailWithoutACoverKeepsTheBone() {
+        show(DetailUiState(phase = DetailPhase.Loading))
+
+        compose.onAllNodesWithTag("detail-cover").assertCountEquals(0)
     }
 
     private fun loaded(

@@ -133,6 +133,8 @@ fun ListingDetailScreen(
         snackbarHostState = snackbarHostState,
         now = remember { Instant.now() },
         modifier = modifier,
+        coverPhoto = route.coverPhoto,
+        sharedPhotoKey = "photo-${route.listingId}",
     )
 }
 
@@ -144,6 +146,9 @@ fun ListingDetailContent(
     snackbarHostState: SnackbarHostState,
     now: Instant,
     modifier: Modifier = Modifier,
+    /** The cover the card showed, drawn while loading so the shared photo has a target at once. */
+    coverPhoto: String? = null,
+    sharedPhotoKey: String? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val windowWidth = LocalWindowInfo.current.containerDpSize.width
@@ -151,7 +156,7 @@ fun ListingDetailContent(
         val onBack = actions.onBack.takeUnless { asPane }
         StateCrossfade(state.phase, Modifier.fillMaxSize(), label = "detailPhase") { phase ->
             when (phase) {
-                DetailPhase.Loading -> DetailSkeleton(onBack)
+                DetailPhase.Loading -> DetailSkeleton(onBack, coverPhoto = coverPhoto, sharedPhotoKey = sharedPhotoKey)
                 DetailPhase.Unavailable -> DetailUnavailable(onBack, actions.onFindSimilar)
                 is DetailPhase.Failed -> if (phase.offline) {
                     MinkaOfflineScreen(onBack = onBack, onRetry = actions.onRetry)

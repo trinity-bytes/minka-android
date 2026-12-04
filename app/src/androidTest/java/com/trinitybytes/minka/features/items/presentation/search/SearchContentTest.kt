@@ -27,7 +27,7 @@ class SearchContentTest {
     private fun show(
         state: SearchUiState,
         actions: SearchActions = SearchActions(),
-        onOpenListing: (String) -> Unit = {},
+        onOpenListing: (Listing) -> Unit = {},
     ) = compose.setContent { MinkaTheme { SearchContent(state, actions, onOpenListing) } }
 
     @Test fun recentsAndCategoriesShowWithoutSavedSearches() {
@@ -80,7 +80,7 @@ class SearchContentTest {
                 results = listOf(listing("one", "Bicicleta de montaña"), listing("two", "Bicicleta urbana")),
                 filters = SearchFilters(condition = Condition.GOOD, distanceKm = 3.0),
             ),
-            onOpenListing = { opened = it },
+            onOpenListing = { opened = it.id },
         )
         compose.onNodeWithText("2 resultados").assertIsDisplayed()
         compose.onNodeWithText("Filtros · 2").assertIsDisplayed()

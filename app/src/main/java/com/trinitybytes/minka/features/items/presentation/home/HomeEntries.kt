@@ -14,7 +14,7 @@ fun EntryProviderScope<NavKey>.homeEntries(
     entry<HomeTab> {
         HomeScreen(
             onOpenSearch = navigator::openSearch,
-            onOpenListing = { id -> navigator.open(ListingDetailRoute(id)) },
+            onOpenListing = { listing -> navigator.open(ListingDetailRoute(listing.id, listing.cover)) },
             onScrollChanged = onScrollChanged,
         )
     }

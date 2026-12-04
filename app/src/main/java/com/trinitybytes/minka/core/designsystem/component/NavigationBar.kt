@@ -24,11 +24,16 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
 import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
@@ -64,23 +69,34 @@ internal fun MinkaNavigationIcon(item: MinkaNavigationItem) {
                 enter = if (reduced) EnterTransition.None else fadeIn(minkaEffectsSpec()) + scaleIn(minkaSpatialSpec(fast = true), BadgeEnterScale),
                 exit = if (reduced) ExitTransition.None else fadeOut(minkaEffectsSpec()) + scaleOut(minkaEffectsSpec(), BadgeEnterScale),
             ) {
-                Badge(Modifier.semantics { contentDescription = description }) {
+                Badge(Modifier.testTag("navBadge-${item.label}").semantics { contentDescription = description }) {
                     AnimatedContent(
                         targetState = shown,
                         transitionSpec = { badgeCountTransition(reduced, increasing = targetState > initialState) },
                         label = "badgeCount",
                     ) { count ->
-                        Text(
-                            text = if (count > MaxBadgeCount) "$MaxBadgeCount+" else count.toString(),
-                            style = LocalTextStyle.current.tabularNumerals(),
-                        )
+                        // A count badge is a decoration of the icon, which does not scale with the font: at 200 %
+                        // the number would grow the badge over the glyph, so its text keeps the default size.
+                        val density = LocalDensity.current
+                        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1f)) {
+                            Text(
+                                text = if (count > MaxBadgeCount) "$MaxBadgeCount+" else count.toString(),
+                                style = LocalTextStyle.current.tabularNumerals(),
+                            )
+                        }
                     }
                 }
             }
         },
     ) {
-        Icon(item.icon, contentDescription = null)
+        Icon(item.icon, contentDescription = null, modifier = Modifier.testTag("navIcon-${item.label}"))
     }
+}
+
+/** A destination label: one line with an ellipsis (M3 navigation guidance), never broken mid-word at large font. */
+@Composable
+internal fun MinkaNavigationLabel(text: String) {
+    Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 private const val BadgeEnterScale = 0.7f
@@ -123,7 +139,7 @@ fun MinkaNavigationBar(items: List<MinkaNavigationItem>) {
                 selected = item.selected,
                 onClick = item.onClick,
                 icon = { MinkaNavigationIcon(item) },
-                label = { Text(item.label) },
+                label = { MinkaNavigationLabel(item.label) },
                 colors = NavigationBarItemDefaults.colors(
                     indicatorColor = colors.indicator,
                     selectedIconColor = colors.selectedIcon,

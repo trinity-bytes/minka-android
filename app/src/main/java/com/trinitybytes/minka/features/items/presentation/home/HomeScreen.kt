@@ -77,7 +77,7 @@ import com.trinitybytes.minka.navigation.LocalShellExpanded
 @Composable
 fun HomeScreen(
     onOpenSearch: () -> Unit,
-    onOpenListing: (String) -> Unit,
+    onOpenListing: (Listing) -> Unit,
     onScrollChanged: (Boolean) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -98,7 +98,7 @@ fun HomeScreen(
 internal fun HomeContent(
     state: HomeUiState,
     onOpenSearch: () -> Unit,
-    onOpenListing: (String) -> Unit,
+    onOpenListing: (Listing) -> Unit,
     onRefresh: () -> Unit,
     onSelectCategory: (Category) -> Unit = {},
     onScrollChanged: (Boolean) -> Unit = {},
@@ -325,11 +325,11 @@ private fun EmptyNearby(onOpenSearch: () -> Unit) {
     }
 }
 
-private fun LazyGridScope.listingItems(listings: List<Listing>, expanded: Boolean, onOpenListing: (String) -> Unit) {
+private fun LazyGridScope.listingItems(listings: List<Listing>, expanded: Boolean, onOpenListing: (Listing) -> Unit) {
     items(listings, key = { it.id }, contentType = { "listing" }) { listing ->
         ListingCard(
             listing,
-            onClick = { onOpenListing(listing.id) },
+            onClick = { onOpenListing(listing) },
             modifier = if (expanded) Modifier.width(164.dp) else Modifier.fillMaxWidth(),
         )
     }

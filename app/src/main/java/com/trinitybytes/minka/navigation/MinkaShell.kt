@@ -1,9 +1,12 @@
 package com.trinitybytes.minka.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +27,7 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,6 +48,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import com.trinitybytes.minka.R
@@ -54,7 +58,10 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaNavigationItem
 import com.trinitybytes.minka.core.designsystem.component.MinkaNavigationRail
 import com.trinitybytes.minka.core.designsystem.component.isExpandedWidth
 import com.trinitybytes.minka.core.designsystem.motion.LocalMinkaSharedScope
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.MinkaMotion
 import com.trinitybytes.minka.core.designsystem.motion.MinkaSharedScope
+import com.trinitybytes.minka.core.designsystem.motion.minkaEffectsSpec
 import com.trinitybytes.minka.core.designsystem.motion.rememberNavTransitions
 import com.trinitybytes.minka.features.exchanges.presentation.ExchangeThreadRoute
 import com.trinitybytes.minka.features.exchanges.presentation.exchangesEntries
@@ -63,6 +70,7 @@ import com.trinitybytes.minka.features.items.presentation.detail.detailEntries
 import com.trinitybytes.minka.features.items.presentation.home.homeEntries
 import com.trinitybytes.minka.features.items.presentation.search.searchEntries
 import com.trinitybytes.minka.features.profile.presentation.profileEntries
+import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -229,11 +237,14 @@ fun MinkaShell(
     }
     val openListingId = currentStack.filterIsInstance<ListingDetailRoute>().lastOrNull()?.listingId
     val openExchangeId = exchanges.filterIsInstance<ExchangeThreadRoute>().lastOrNull()?.exchangeId
-    // True only in the composition where the tab changed: the content swaps wholesale, so it fades through
-    // instead of playing a push. The transition lambdas are read in that same composition.
-    val shownTab = remember { TabHolder(selected) }
-    val tabSwitched = shownTab.tab != selected
-    SideEffect { shownTab.tab = selected }
+    // The content swaps wholesale when the tab changes, so it fades through instead of playing a push: the
+    // transition itself asks which tab each of its two scenes belongs to, so the answer lasts as long as it runs.
+    val tabEntries = mapOf(
+        Tab.Home to homeEntries,
+        Tab.Search to searchEntries,
+        Tab.Exchanges to exchangesEntries,
+        Tab.Profile to profileEntries,
+    )
     BackHandler(enabled = currentStack.size > 1 || selected != Tab.Home, onBack = back)
     val items = Tab.entries.map { tab ->
         MinkaNavigationItem(
@@ -253,16 +264,28 @@ fun MinkaShell(
             if (expanded) {
                 MinkaNavigationRail(items = items, header = { PublishFab(onPublish) })
             }
-            val chrome = shellChrome(
-                isRoot = currentStack.size <= 1,
-                homeRoot = selected == Tab.Home,
-                homeScrolled = homeScrolled,
-                expanded = expanded,
+            val chrome = rememberSettledChrome(
+                shellChrome(
+                    isRoot = currentStack.size <= 1,
+                    homeRoot = selected == Tab.Home,
+                    homeScrolled = homeScrolled,
+                    expanded = expanded,
+                ),
             )
             Scaffold(
-                bottomBar = { if (chrome.showNavigationBar) MinkaNavigationBar(items) },
+                bottomBar = {
+                    AnimatedVisibility(
+                        visible = chrome.showNavigationBar,
+                        enter = fadeIn(minkaEffectsSpec()),
+                        exit = ExitTransition.None,
+                    ) { MinkaNavigationBar(items) }
+                },
                 floatingActionButton = {
-                    if (chrome.publish != PublishAction.Hidden) {
+                    AnimatedVisibility(
+                        visible = chrome.publish != PublishAction.Hidden,
+                        enter = fadeIn(minkaEffectsSpec()),
+                        exit = ExitTransition.None,
+                    ) {
                         PublishFab(onPublish, extended = chrome.publish == PublishAction.Extended)
                     }
                 },
@@ -276,8 +299,8 @@ fun MinkaShell(
                     LocalExchangesRequest provides exchangesRequest,
                 ) {
                     val transitions = rememberNavTransitions<NavKey>(
-                        tabSwitched = tabSwitched,
                         panes = expanded && selected in PaneTabs,
+                        isTabSwitch = { initial, target -> tabSwitch(tabEntries, initial, target) },
                     )
                     // Hosts the shared listing photo (compact only: the decorator hands out no scope in panes).
                     SharedTransitionLayout(
@@ -306,8 +329,44 @@ fun MinkaShell(
 /** Tabs whose root is a list pane, so their detail entries show beside it at expanded widths. */
 private val PaneTabs = setOf(Tab.Search, Tab.Exchanges)
 
-/** The tab shown by the last successful composition; plain, not state, so reading it never recomposes. */
-private class TabHolder(var tab: Tab)
+/**
+ * True when the two scenes of a transition belong to different tabs, told by the entry instances each tab
+ * decorates (not by key, which two tabs may share, such as the same listing opened from Inicio and from Buscar).
+ * A scene outside every tab counts as no switch.
+ */
+internal fun <K, T : Any> tabSwitch(tabEntries: Map<K, List<NavEntry<T>>>, initial: Scene<T>, target: Scene<T>): Boolean {
+    fun tabOf(scene: Scene<T>): K? = tabEntries.entries.firstOrNull { (_, entries) ->
+        scene.entries.any { shown -> entries.any { it === shown } }
+    }?.key
+    val from = tabOf(initial)
+    val to = tabOf(target)
+    return from != null && to != null && from != to
+}
+
+/**
+ * The chrome to draw: a bar or action that comes back (after a screen pops, or on another tab) waits for the
+ * screen transition to settle and then fades in, instead of popping in over the leaving screen; whatever goes
+ * away goes at once. With reduced motion it follows [target] immediately.
+ */
+@Composable
+private fun rememberSettledChrome(target: ShellChrome): ShellChrome {
+    val reduced = LocalReducedMotion.current
+    var shown by remember { mutableStateOf(target) }
+    LaunchedEffect(target, reduced) {
+        val held = ShellChrome(
+            showNavigationBar = target.showNavigationBar && shown.showNavigationBar,
+            publish = if (shown.publish == PublishAction.Hidden) PublishAction.Hidden else target.publish,
+        )
+        if (reduced || held == target) {
+            shown = target
+        } else {
+            shown = held
+            delay(MinkaMotion.EnterMs.toLong())
+            shown = target
+        }
+    }
+    return shown
+}
 
 /** The shell's [SharedTransitionScope], for [sharedPhotoDecorator]; null outside the shell. */
 private val LocalShellSharedTransition = compositionLocalOf<SharedTransitionScope?> { null }

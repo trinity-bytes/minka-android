@@ -54,7 +54,7 @@ class HomeContentTest {
         var opened = ""
         compose.setContent {
             val state = HomeUiState(load = LoadState.Content(), feed = Feed(listOf(listing()), emptyList()))
-            MinkaTheme { HomeContent(state, {}, { opened = it }, {}) }
+            MinkaTheme { HomeContent(state, {}, { opened = it.id }, {}) }
         }
         compose.onNodeWithText("Bicicleta").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("one", opened) }

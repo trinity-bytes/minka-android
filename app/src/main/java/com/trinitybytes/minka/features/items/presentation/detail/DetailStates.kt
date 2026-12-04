@@ -26,19 +26,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.component.MinkaButton
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonSize
 import com.trinitybytes.minka.core.designsystem.motion.MinkaBone
+import com.trinitybytes.minka.core.designsystem.motion.minkaSharedPhoto
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.ListingStatus
+import com.trinitybytes.minka.features.items.presentation.component.rememberPhotoModel
 
 private val ToolbarShape = RoundedCornerShape(40.dp)
 
@@ -85,14 +91,31 @@ private val BoneShape = RoundedCornerShape(12.dp)
 
 /** Figma 4.06: bones shaped like the photo and the text blocks, with the back arrow already usable. */
 @Composable
-fun DetailSkeleton(onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun DetailSkeleton(
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    /** The cover already known from the card: drawn instead of the photo bone, as the shared photo's target. */
+    coverPhoto: String? = null,
+    sharedPhotoKey: String? = null,
+) {
     val loading = stringResource(R.string.detail_loading)
     Column(modifier.fillMaxSize().statusBarsPadding().semantics { contentDescription = loading }) {
         Box(Modifier.fillMaxWidth().height(320.dp)) {
-            MinkaBone(
-                Modifier.fillMaxSize(),
-                RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
-            )
+            val corners = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+            if (coverPhoto != null) {
+                AsyncImage(
+                    model = rememberPhotoModel(coverPhoto),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("detail-cover")
+                        .then(if (sharedPhotoKey != null) Modifier.minkaSharedPhoto(sharedPhotoKey) else Modifier)
+                        .clip(corners),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                MinkaBone(Modifier.fillMaxSize(), corners)
+            }
             if (onBack != null) {
                 Box(Modifier.padding(horizontal = MinkaSpacing.s16, vertical = MinkaSpacing.s12)) {
                     FloatingPhotoButton(

@@ -531,6 +531,7 @@ private fun ChatList(state: ThreadUiState, exchange: Exchange, actions: ThreadAc
     val openedAt = remember { newestKey }
     val entered = remember { mutableSetOf<String>() }
     val placement = minkaSpatialSpec<IntOffset>(fast = true)
+    val dayFade = minkaEffectsSpec<Float>()
     val showsEmpty = state.canCompose && items.none { it is ChatItem.Text || it is ChatItem.Outgoing }
     val pending = exchange.status == ExchangeStatus.PENDING && !state.withdrawing
     Box(modifier.fillMaxWidth()) {
@@ -554,7 +555,13 @@ private fun ChatList(state: ThreadUiState, exchange: Exchange, actions: ThreadAc
                         (item is ChatItem.Outgoing || (item is ChatItem.Text && !item.mine)) &&
                         entered.add(item.key)
                 }
-                val motion = Modifier.animateItem(fadeInSpec = null, placementSpec = placement, fadeOutSpec = null)
+                // Bubbles enter by their own rise (above); the day pill that comes with a day's first message has no
+                // enter of its own, so it fades in with the placement instead of appearing out of nowhere.
+                val motion = Modifier.animateItem(
+                    fadeInSpec = if (item is ChatItem.Day) dayFade else null,
+                    placementSpec = placement,
+                    fadeOutSpec = null,
+                )
                 when (item) {
                     is ChatItem.Day -> CenterPill(dayText(item.day, today))
                     is ChatItem.Text -> TextBubble(item.message, item.mine, name, zone, motion, enter)

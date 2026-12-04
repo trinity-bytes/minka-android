@@ -18,7 +18,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.navigation3.scene.Scene
 
 /**
@@ -168,9 +170,10 @@ object NavMotion {
 }
 
 /**
- * The three transition lambdas a `NavDisplay` takes, for scenes of [T]. [tabSwitched] is true while the selected
- * tab changes (the whole content swaps, so siblings fade through); [panes] is true at expanded widths in a tab
- * whose root is a list pane.
+ * The three transition lambdas a `NavDisplay` takes, for scenes of [T]. [isTabSwitch] tells, from the scene
+ * being left and the scene being entered, whether they belong to different tabs (the whole content swaps, so
+ * siblings fade through); it is read whenever a transition runs, so it holds until that transition settles.
+ * [panes] is true at expanded widths in a tab whose root is a list pane.
  */
 class NavTransitions<T : Any>(
     val transition: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform,
@@ -180,16 +183,25 @@ class NavTransitions<T : Any>(
 
 /** Builds [NavTransitions] for the current reduced-motion setting. */
 @Composable
-fun <T : Any> rememberNavTransitions(tabSwitched: Boolean = false, panes: Boolean = false): NavTransitions<T> {
+fun <T : Any> rememberNavTransitions(
+    panes: Boolean = false,
+    isTabSwitch: (initial: Scene<T>, target: Scene<T>) -> Boolean = { _, _ -> false },
+): NavTransitions<T> {
     val reduced = LocalReducedMotion.current
-    return remember(reduced, tabSwitched, panes) { navTransitions(reduced, tabSwitched, panes) }
+    // The lambdas are built once; the check they call always sees the latest tab entries.
+    val currentCheck by rememberUpdatedState(isTabSwitch)
+    return remember(reduced, panes) { navTransitions(reduced, panes) { initial, target -> currentCheck(initial, target) } }
 }
 
-internal fun <T : Any> navTransitions(reduced: Boolean, tabSwitched: Boolean, panes: Boolean): NavTransitions<T> =
+internal fun <T : Any> navTransitions(
+    reduced: Boolean,
+    panes: Boolean,
+    isTabSwitch: (Scene<T>, Scene<T>) -> Boolean = { _, _ -> false },
+): NavTransitions<T> =
     NavTransitions(
         transition = {
             when {
-                tabSwitched -> NavMotion.fadeThroughTransition(reduced)
+                isTabSwitch(initialState, targetState) -> NavMotion.fadeThroughTransition(reduced)
                 NavMotion.relationOf(targetState) == NavMotion.Relation.Modal -> NavMotion.modalIn(reduced)
                 NavMotion.relationOf(targetState) == NavMotion.Relation.FadeThrough -> NavMotion.fadeThroughTransition(reduced)
                 panes -> NavMotion.panesIn(reduced)
@@ -198,7 +210,7 @@ internal fun <T : Any> navTransitions(reduced: Boolean, tabSwitched: Boolean, pa
         },
         popTransition = {
             when {
-                tabSwitched -> NavMotion.fadeThroughTransition(reduced)
+                isTabSwitch(initialState, targetState) -> NavMotion.fadeThroughTransition(reduced)
                 NavMotion.relationOf(initialState) == NavMotion.Relation.Modal -> NavMotion.modalOut(reduced)
                 NavMotion.relationOf(initialState) == NavMotion.Relation.FadeThrough -> NavMotion.fadeThroughTransition(reduced)
                 panes -> NavMotion.panesOut(reduced)
@@ -207,7 +219,7 @@ internal fun <T : Any> navTransitions(reduced: Boolean, tabSwitched: Boolean, pa
         },
         predictivePopTransition = { swipeEdge ->
             when {
-                tabSwitched -> NavMotion.fadeThroughTransition(reduced)
+                isTabSwitch(initialState, targetState) -> NavMotion.fadeThroughTransition(reduced)
                 NavMotion.relationOf(initialState) == NavMotion.Relation.Modal -> NavMotion.modalOut(reduced)
                 NavMotion.relationOf(initialState) == NavMotion.Relation.FadeThrough -> NavMotion.fadeThroughTransition(reduced)
                 panes -> NavMotion.panesOut(reduced)

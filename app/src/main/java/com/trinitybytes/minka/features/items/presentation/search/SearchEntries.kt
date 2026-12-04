@@ -16,6 +16,6 @@ import com.trinitybytes.minka.navigation.ShellNavigator
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun EntryProviderScope<NavKey>.searchEntries(navigator: ShellNavigator) {
     entry<SearchTab>(metadata = ListDetailSceneStrategy.listPane() + NavMotion.stillListPane()) {
-        SearchScreen(onOpenListing = { id -> navigator.open(ListingDetailRoute(id)) })
+        SearchScreen(onOpenListing = { listing -> navigator.open(ListingDetailRoute(listing.id, listing.cover)) })
     }
 }
