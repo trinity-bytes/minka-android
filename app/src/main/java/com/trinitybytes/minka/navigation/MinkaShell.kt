@@ -162,6 +162,7 @@ fun MinkaShell(
     onResumeDraft: (String) -> Unit = {},
     exchangesBadge: Int = 0,
     openListing: OpenListingEvent? = null,
+    onOpenListingHandled: () -> Unit = {},
 ) {
     var selected by rememberSaveable { mutableStateOf(Tab.Home) }
     var searchFocusRequest by rememberSaveable { mutableIntStateOf(0) }
@@ -210,14 +211,12 @@ fun MinkaShell(
             selected = Tab.Exchanges
         }
     }
-    // Each "Ver publicación" request opens the listing above the current tab once, also after recreation.
-    var handledOpenListing by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(openListing?.id) {
+    // A "Ver publicación" request opens the listing above the current tab; the caller then drops it, so a
+    // recreated shell (a new Inicio entry, or after state restoration) never opens it again.
+    LaunchedEffect(openListing) {
         val request = openListing ?: return@LaunchedEffect
-        if (request.id > handledOpenListing) {
-            handledOpenListing = request.id
-            navigator.open(ListingDetailRoute(request.listingId))
-        }
+        navigator.open(ListingDetailRoute(request.listingId))
+        onOpenListingHandled()
     }
     val provider = entryProvider<NavKey> {
         if (tabEntries != null) {

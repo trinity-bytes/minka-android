@@ -140,10 +140,11 @@ fun MinkaNavHost(launch: SplashUiState) {
                 },
                 onClose = { popIf(stack) { it is PublishRoute } },
                 onViewListing = { listingId ->
-                    openListing = OpenListingEvent((openListing?.id ?: 0) + 1, listingId)
+                    openListing = OpenListingEvent(listingId)
                     popIf(stack) { it is PublishRoute }
                 },
                 openListing = openListing,
+                onOpenListingHandled = { openListing = null },
             )
         },
     )
@@ -228,6 +229,7 @@ private fun EntryProviderScope<NavKey>.shellEntries(
     onClose: () -> Unit,
     onViewListing: (String) -> Unit,
     openListing: OpenListingEvent?,
+    onOpenListingHandled: () -> Unit,
 ) {
     entry<HomeRoute>(metadata = NavMotion.completion()) {
         val badge = hiltViewModel<ExchangesBadgeViewModel>()
@@ -237,6 +239,7 @@ private fun EntryProviderScope<NavKey>.shellEntries(
             onResumeDraft = onResumeDraft,
             exchangesBadge = count,
             openListing = openListing,
+            onOpenListingHandled = onOpenListingHandled,
         )
     }
     publishEntries(onClose, onViewListing)
