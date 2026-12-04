@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,13 +37,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.core.designsystem.component.MinkaSticker
 import com.trinitybytes.minka.core.designsystem.component.MinkaStickerTone
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
+import com.trinitybytes.minka.core.designsystem.motion.minkaSharedPhoto
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.presentation.component.rememberPhotoModel
+import kotlin.math.abs
 
 private val GalleryCorner = 24.dp
 private val FloatingButtonSize = 40.dp
@@ -59,6 +65,8 @@ fun DetailGallery(
     modifier: Modifier = Modifier,
     corners: RoundedCornerShape = RoundedCornerShape(bottomStart = GalleryCorner, bottomEnd = GalleryCorner),
     overlay: @Composable () -> Unit = {},
+    /** Shared-element key of the first page (`photo-<listingId>`); null when the photo is not shared. */
+    sharedPhotoKey: String? = null,
 ) {
     val pagerState = rememberPagerState { photos.size }
     Box(modifier.clip(corners).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
@@ -66,7 +74,9 @@ fun DetailGallery(
             AsyncImage(
                 model = rememberPhotoModel(photos[page]),
                 contentDescription = stringResource(R.string.detail_photo_position, page + 1, photos.size),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(
+                    if (page == 0 && sharedPhotoKey != null) Modifier.minkaSharedPhoto(sharedPhotoKey) else Modifier,
+                ),
                 contentScale = ContentScale.Crop,
             )
         }
@@ -84,14 +94,19 @@ fun DetailGallery(
             )
         }
         if (photos.size > 1) {
-            PagerDots(count = photos.size, selected = pagerState.currentPage, Modifier.align(Alignment.BottomCenter))
+            PagerDots(pagerState, count = photos.size, Modifier.align(Alignment.BottomCenter))
         }
         overlay()
     }
 }
 
+/**
+ * Position indicator tied to the pager: each dot's width and alpha follow how close the pager is to its page, so
+ * the pill travels with the finger instead of snapping. With reduced motion only the settled page counts.
+ */
 @Composable
-private fun PagerDots(count: Int, selected: Int, modifier: Modifier = Modifier) {
+private fun PagerDots(pagerState: PagerState, count: Int, modifier: Modifier = Modifier) {
+    val reduced = LocalReducedMotion.current
     Row(
         modifier = modifier
             .padding(bottom = MinkaSpacing.s8)
@@ -100,19 +115,23 @@ private fun PagerDots(count: Int, selected: Int, modifier: Modifier = Modifier) 
             .clearAndSetSemantics {},
         horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s4),
     ) {
+        val position = if (reduced) pagerState.currentPage.toFloat() else pagerState.currentPage + pagerState.currentPageOffsetFraction
         repeat(count) { index ->
-            val active = index == selected
+            val closeness = (1f - abs(position - index)).coerceIn(0f, 1f)
             Box(
                 Modifier
-                    .size(width = if (active) 16.dp else 6.dp, height = 6.dp)
+                    .size(width = lerp(DotSize, ActiveDotWidth, closeness), height = DotSize)
                     .background(
-                        MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = if (active) 1f else 0.6f),
+                        MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = lerp(0.6f, 1f, closeness)),
                         CircleShape,
                     ),
             )
         }
     }
 }
+
+private val DotSize = 6.dp
+private val ActiveDotWidth = 16.dp
 
 /** White circle with a 24 dp icon that floats over the photo (Figma 4.01 top actions). */
 @Composable
