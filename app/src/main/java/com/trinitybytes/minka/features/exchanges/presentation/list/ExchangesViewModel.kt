@@ -8,6 +8,7 @@ import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.features.exchanges.application.ObserveExchanges
 import com.trinitybytes.minka.features.exchanges.application.RejectProposal
 import com.trinitybytes.minka.features.exchanges.application.UndoWindow
+import com.trinitybytes.minka.features.exchanges.application.sendUndoAction
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
 import com.trinitybytes.minka.features.exchanges.presentation.overlay
@@ -137,7 +138,7 @@ class ExchangesViewModel @Inject constructor(
 
     /** Failures need no event once the screen is gone: the next poll shows what the server has. */
     private suspend fun sendRejection(pending: PendingReject) {
-        when (val result = rejectProposal(pending.exchangeId)) {
+        when (val result = sendUndoAction { rejectProposal(pending.exchangeId) }) {
             is Outcome.Success -> local.update {
                 it.copy(
                     pendingReject = it.pendingReject.takeUnless { current -> current == pending },
