@@ -17,7 +17,40 @@ El plan completo (alcance, arquitectura, stack, backend y fases) está en [PLAN.
 ./gradlew testDebugUnitTest      # tests unitarios
 ./gradlew connectedDebugAndroidTest  # tests de UI de Compose (necesita un dispositivo o emulador)
 ./gradlew installDebug           # instala en un dispositivo o emulador conectado
+./gradlew assembleRelease        # APK de release optimizado con R8 (firmado si existe keystore.properties)
 ```
+
+## Release
+
+El build de release pasa por R8 (código y recursos). Las reglas propias van en `app/src/main/keepRules/*.keep` y los recursos que se cargan por nombre, en `app/src/main/res/raw/keep.xml`. Antes de repartir un build, instálalo y recorre el ciclo completo: R8 solo rompe cosas en release.
+
+### Clave de firma
+
+La clave de subida es del dueño del proyecto y nunca entra al repositorio (`*.jks`, `*.keystore` y `keystore.properties` están en `.gitignore`). Se crea una sola vez:
+
+```bash
+keytool -genkeypair -v -keystore ~/keys/minka-upload.jks -alias upload \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Guarda el archivo `.jks` y sus contraseñas en dos lugares seguros (por ejemplo, un gestor de contraseñas y un respaldo cifrado). Si se pierde, los testers que instalaron el APK directo tienen que desinstalar la app para recibir la siguiente versión; en Play, con la firma de apps de Google Play activa, la clave de subida se puede reemplazar.
+
+Luego crea `keystore.properties` en la raíz del proyecto:
+
+```properties
+storeFile=/home/<usuario>/keys/minka-upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+Con ese archivo, `./gradlew assembleRelease` deja el APK firmado en `app/build/outputs/apk/release/app-release.apk`; sin él, el APK sale sin firmar (`app-release-unsigned.apk`) y solo sirve para revisar el build.
+
+### Versiones
+
+- `versionName` sigue a `CHANGELOG.md` con SemVer: cada build que se reparte tiene su entrada en el changelog y su tag `vX.Y.Z` en `main` (rama `release/X.Y.Z` de Git Flow).
+- `versionCode` sube de uno en uno con cada build que se entrega a testers o se sube a Play, aunque sea una corrección; nunca se reutiliza. Android no instala encima un `versionCode` menor.
+- Ambos se cambian en `app/build.gradle.kts`, en el mismo commit que la entrada del changelog.
 
 ## Mock API
 

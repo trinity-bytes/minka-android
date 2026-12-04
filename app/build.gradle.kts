@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,12 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.room)
+}
+
+// Release signing comes from the git-ignored keystore.properties at the project root (see README, "Release").
+// Without it, assembleRelease still builds an unsigned APK for local checks.
+val keystoreProperties = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 
 android {
@@ -20,16 +28,30 @@ android {
         applicationId = "com.trinitybytes.minka"
         minSdk = 26
         targetSdk = 37
+        // versionName follows CHANGELOG.md (SemVer); versionCode goes up by one for every build handed to
+        // testers or uploaded to Play, never reused (see README, "Release").
         versionCode = 1
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (keystoreProperties.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             // R8: code shrinking, optimization, obfuscation and resource shrinking.
-            // Custom keep rules, if any are ever needed, go in src/main/keepRules/*.keep.
+            // Custom keep rules live in src/main/keepRules/*.keep.
             optimization {
                 enable = true
             }
