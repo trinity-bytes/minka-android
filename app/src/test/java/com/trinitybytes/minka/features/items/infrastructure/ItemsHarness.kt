@@ -20,6 +20,7 @@ import com.trinitybytes.minka.features.items.domain.ListingDraft
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.onboarding.infrastructure.KtorProfileRepository
 import com.trinitybytes.minka.features.onboarding.infrastructure.MockProfileServer
+import com.trinitybytes.minka.features.onboarding.infrastructure.OnboardingModule
 import java.time.Clock
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -108,7 +109,7 @@ class ItemsHarness(
         MockSessions { it },
         Clock.systemUTC(),
         MockUserNames { id -> accountNames[id] ?: id.replaceFirstChar { it.uppercase() } },
-        ViewerProfiles(profileServer::profileOf),
+        OnboardingModule.provideViewerProfiles(profileServer),
     )
     private val client = minkaHttpClient(
         MockApi(server.routes() + profileServer.routes(), Duration.ZERO, MockConnection { offline }).engine(),

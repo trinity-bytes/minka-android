@@ -7,7 +7,6 @@ import com.trinitybytes.minka.core.network.MockSessions
 import com.trinitybytes.minka.core.network.MockStorage
 import com.trinitybytes.minka.core.network.MockUserNames
 import com.trinitybytes.minka.features.items.domain.ListingStatus
-import com.trinitybytes.minka.features.onboarding.infrastructure.ProfileDto
 import io.ktor.http.HttpMethod
 import java.time.Clock
 import java.time.Duration
@@ -24,7 +23,7 @@ class MockItemsServerTest {
             MockSessions { it.takeIf { token -> token != "revoked" } },
             Clock.systemUTC(),
             MockUserNames { it },
-            profiles = { ProfileDto() },
+            profiles = { ViewerProfile() },
         ).routes().first { it.method == method && it.match(segments.toList()) != null }
 
     @Test

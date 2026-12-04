@@ -8,6 +8,7 @@ import com.trinitybytes.minka.core.network.MockSessions
 import com.trinitybytes.minka.core.network.MockStorage
 import com.trinitybytes.minka.features.auth.domain.NewAccountHook
 import com.trinitybytes.minka.features.auth.domain.PendingSetupResolver
+import com.trinitybytes.minka.features.items.infrastructure.ViewerProfile
 import com.trinitybytes.minka.features.items.infrastructure.ViewerProfiles
 import com.trinitybytes.minka.features.onboarding.application.BeginOnboarding
 import com.trinitybytes.minka.features.onboarding.application.ResolveLaunch
@@ -61,10 +62,19 @@ abstract class OnboardingModule {
 
         /** The items server reads the viewer's profile from the profile server, never the other way round. */
         @Provides
-        fun provideViewerProfiles(server: MockProfileServer): ViewerProfiles = ViewerProfiles(server::profileOf)
+        fun provideViewerProfiles(server: MockProfileServer): ViewerProfiles = itemsViewerProfiles(server::profileOf)
 
         @Provides
         @ElementsIntoSet
         fun provideProfileRoutes(server: MockProfileServer): Set<MockRoute> = server.routes()
     }
+}
+
+internal fun itemsViewerProfiles(profileOf: suspend (String) -> ProfileDto): ViewerProfiles = object : ViewerProfiles {
+    override suspend fun of(userId: String): ViewerProfile = profileOf(userId).let { profile ->
+        ViewerProfile(profile.district?.name, profile.interestIds)
+    }
+
+    override fun distanceKm(fromDistrict: String?, toDistrict: String?): Double? =
+        MockDistricts.distanceKm(fromDistrict, toDistrict)
 }
