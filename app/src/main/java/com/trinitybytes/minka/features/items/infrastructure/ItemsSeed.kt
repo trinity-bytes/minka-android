@@ -5,17 +5,19 @@ import com.trinitybytes.minka.features.items.domain.Category
 import com.trinitybytes.minka.features.items.domain.Condition
 
 private const val PHOTO_BASE = "android.resource://com.trinitybytes.minka/drawable/"
-private const val DEMO_USER_NAME = "Ana Quispe"
+internal const val DEMO_USER_NAME = "Ana Quispe"
 private const val LUCIA_MEMBER_SINCE = 1672531200000L
 private const val DAY = 86_400_000L
 
-private class Neighbor(val id: String, val name: String, val since: Long)
+/** A seeded person; the exchanges seed reuses them so names and ids agree across both mock servers. */
+internal class Neighbor(val id: String, val name: String, val since: Long?)
 
-private val Lucia = Neighbor("seed-lucia", "Lucía Torres", LUCIA_MEMBER_SINCE)
-private val Carlos = Neighbor("seed-carlos", "Carlos R.", 1680000000000L)
-private val Rosa = Neighbor("seed-rosa", "Rosa Mendoza", 1690000000000L)
-private val Diego = Neighbor("seed-diego", "Diego Paredes", 1700000000000L)
-private val Maria = Neighbor("seed-maria", "María Q.", 1685000000000L)
+internal val Lucia = Neighbor("seed-lucia", "Lucía Torres", LUCIA_MEMBER_SINCE)
+internal val Carlos = Neighbor("seed-carlos", "Carlos R.", 1680000000000L)
+internal val Rosa = Neighbor("seed-rosa", "Rosa Mendoza", 1690000000000L)
+internal val Diego = Neighbor("seed-diego", "Diego Paredes", 1700000000000L)
+internal val Maria = Neighbor("seed-maria", "María Q.", 1685000000000L)
+internal val Ana = Neighbor(DEMO_USER_ID, DEMO_USER_NAME, null)
 
 @Suppress("LongParameterList")
 private fun neighborListing(
@@ -58,7 +60,7 @@ private fun neighborListing(
  * server clock when the mock store is first created, so "publicada hace N días" stays believable.
  */
 internal fun seedListings(now: Long = System.currentTimeMillis()): List<StoredListing> =
-    neighbors(now) + demoAccountListings(now)
+    neighbors(now) + demoAccountListings(now) + exchangeSeedListings(now)
 
 @Suppress("LongMethod")
 private fun neighbors(now: Long): List<StoredListing> = listOf(
@@ -250,6 +252,92 @@ private fun demoAccountListings(now: Long): List<StoredListing> = listOf(
         ),
         createdAt = now - DAY,
         updatedAt = now - DAY,
+    ),
+)
+
+@Suppress("LongParameterList")
+private fun tradedListing(
+    id: String,
+    owner: Neighbor,
+    photo: String,
+    title: String,
+    category: Category,
+    wants: Category,
+    status: StoredStatus,
+    daysAgo: Long,
+    now: Long,
+) = StoredListing(
+    id = id,
+    ownerId = owner.id,
+    ownerName = owner.name,
+    ownerSince = owner.since,
+    status = status,
+    draft = DraftDto(
+        photos = listOf(PHOTO_BASE + photo),
+        title = title,
+        category = category.name,
+        condition = Condition.GOOD.name,
+        wants = listOf(wants.name),
+        district = "Miraflores",
+    ),
+    createdAt = now - daysAgo * DAY,
+    updatedAt = now - daysAgo * DAY,
+)
+
+/**
+ * The listings behind the seeded exchanges of `user-ana` (`ExchangesSeed`): [StoredStatus.RESERVED] for the
+ * exchanges in coordination and [StoredStatus.TRADED] for the completed ones, so none of them shows in Inicio,
+ * search, "Mis publicaciones > Activas" or an owner's active listings.
+ */
+@Suppress("LongMethod")
+internal fun exchangeSeedListings(now: Long): List<StoredListing> = listOf(
+    tradedListing(
+        "seed-lucia-lamp", Lucia, "listing_seed_teacup", "Lámpara de escritorio",
+        Category.HOME, Category.BOOKS, StoredStatus.RESERVED, 12, now,
+    ),
+    tradedListing(
+        "seed-ana-books", Ana, "listing_seed_books", "Libros de cocina",
+        Category.BOOKS, Category.HOME, StoredStatus.RESERVED, 15, now,
+    ),
+    tradedListing(
+        "seed-ana-plant", Ana, "listing_seed_teacup", "Monstera en maceta",
+        Category.PLANTS, Category.TOOLS, StoredStatus.RESERVED, 9, now,
+    ),
+    tradedListing(
+        "seed-carlos-tools", Carlos, "listing_seed_table", "Caja de herramientas",
+        Category.TOOLS, Category.PLANTS, StoredStatus.RESERVED, 11, now,
+    ),
+    tradedListing(
+        "seed-diego-helmet", Diego, "listing_seed_bike_detail", "Casco de ciclismo",
+        Category.SPORTS, Category.HOME, StoredStatus.RESERVED, 8, now,
+    ),
+    tradedListing(
+        "seed-ana-lamp", Ana, "listing_seed_teacup", "Lámpara de pie",
+        Category.HOME, Category.SPORTS, StoredStatus.RESERVED, 14, now,
+    ),
+    tradedListing(
+        "seed-ana-chair", Ana, "listing_seed_table", "Silla de madera",
+        Category.HOME, Category.HOME, StoredStatus.RESERVED, 16, now,
+    ),
+    tradedListing(
+        "seed-lucia-vase", Lucia, "listing_seed_teacup", "Jarrón de cerámica",
+        Category.HOME, Category.HOME, StoredStatus.RESERVED, 13, now,
+    ),
+    tradedListing(
+        "seed-ana-jacket", Ana, "listing_seed_books", "Casaca de jean",
+        Category.CLOTHING, Category.BOOKS, StoredStatus.TRADED, 20, now,
+    ),
+    tradedListing(
+        "seed-rosa-cookbook", Rosa, "listing_seed_books", "Recetario peruano",
+        Category.BOOKS, Category.CLOTHING, StoredStatus.TRADED, 18, now,
+    ),
+    tradedListing(
+        "seed-maria-plant", Maria, "listing_seed_teacup", "Suculentas en macetas",
+        Category.PLANTS, Category.TECHNOLOGY, StoredStatus.TRADED, 40, now,
+    ),
+    tradedListing(
+        "seed-ana-radio", Ana, "listing_seed_guitar", "Radio antigua",
+        Category.TECHNOLOGY, Category.PLANTS, StoredStatus.TRADED, 45, now,
     ),
 )
 

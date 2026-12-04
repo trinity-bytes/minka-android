@@ -9,6 +9,8 @@ import com.trinitybytes.minka.core.network.MockUserNames
 import com.trinitybytes.minka.core.network.MockStorage
 import com.trinitybytes.minka.features.items.domain.Category
 import com.trinitybytes.minka.features.items.domain.Condition
+import com.trinitybytes.minka.features.items.domain.ListingStatus
+import com.trinitybytes.minka.features.items.domain.Reputation
 import com.trinitybytes.minka.features.items.domain.SearchSort
 import com.trinitybytes.minka.features.items.domain.validateReview
 import com.trinitybytes.minka.features.onboarding.infrastructure.MockDistricts
@@ -24,6 +26,27 @@ fun interface ViewerProfiles {
     suspend fun of(userId: String): ProfileDto
 }
 
+/** Reputation of every person with reviews or completed exchanges, by user id (exchanges own the reviews). */
+fun interface OwnerReputations {
+    suspend fun all(): Map<String, ReputationDto>
+
+    companion object {
+        val None = OwnerReputations { emptyMap() }
+    }
+}
+
+/** What the exchanges server needs to know about a listing it trades. */
+data class TradedListing(
+    val id: String,
+    val ownerId: String,
+    val ownerName: String,
+    val title: String,
+    val cover: String,
+    val status: ListingStatus,
+    /** Where the exchange happens, for "Cerca de …" in 6.09; empty when unknown. */
+    val district: String = "",
+)
+
 /**
  * The items half of the in-app mock API: listings, drafts, search, hidden items and recent searches
  * (Figma flows 02-05 and 11). Everything is persisted in [MockStorage]; ownership is tied to the user id
@@ -35,9 +58,47 @@ class MockItemsServer(
     private val clock: Clock,
     private val names: MockUserNames,
     private val profiles: ViewerProfiles,
+    private val reputations: OwnerReputations = OwnerReputations.None,
 ) {
-    private val document = MockDocument(storage, STORAGE_KEY, ItemsDb.serializer()) {
-        ItemsDb(listings = seedListings(clock.millis()).toMutableList())
+    private val document = MockDocument(
+        storage,
+        STORAGE_KEY,
+        ItemsDb.serializer(),
+        migrate = { db -> db.addMissingSeed(clock.millis()) },
+    ) {
+        ItemsDb(listings = seedListings(clock.millis()).toMutableList(), seedVersion = ItemsDb.SEED_VERSION)
+    }
+
+    /** Listings by id, any status but drafts, for the exchanges server (no session: it already checked one). */
+    suspend fun tradedListings(ids: Collection<String>): Map<String, TradedListing> = document.read { db ->
+        db.listings.filter { it.id in ids && it.status != StoredStatus.DRAFT }.associate { item ->
+            item.id to TradedListing(
+                id = item.id,
+                ownerId = item.ownerId,
+                ownerName = item.ownerName,
+                title = item.draft.title,
+                cover = item.draft.photos.firstOrNull().orEmpty(),
+                status = ListingStatus.valueOf(item.status.name),
+                district = item.draft.district,
+            )
+        }
+    }
+
+    /**
+     * Moves the listings [ids] whose status is one of [from] to [to] (D4: accepting reserves, cancelling frees,
+     * completing trades). Listings in any other status, deleted or drafts are left alone.
+     */
+    suspend fun moveListings(ids: Collection<String>, from: Set<ListingStatus>, to: ListingStatus) {
+        val fromNames = from.map { it.name }.toSet()
+        document.update { db ->
+            db.listings.replaceAll { item ->
+                if (item.id in ids && item.status.name in fromNames) {
+                    item.copy(status = StoredStatus.valueOf(to.name), updatedAt = clock.millis())
+                } else {
+                    item
+                }
+            }
+        }
     }
 
     fun routes(): Set<MockRoute> = setOf(
@@ -79,8 +140,9 @@ class MockItemsServer(
         val profile = profiles.of(user)
         val district = profile.district?.name
         val interests = profile.interestIds.mapNotNull(INTEREST_CATEGORIES::get).toSet()
+        val ratings = reputations.all()
         return document.read { db ->
-            val visible = db.visibleTo(user).mapNotNull { it.toDto(district) }
+            val visible = db.visibleTo(user).mapNotNull { it.toDto(district, ratings) }
             val nearby = visible.sortedBy { it.distanceKm ?: Double.POSITIVE_INFINITY }
             val byInterest = visible.filter { it.category in interests }
                 .sortedByDescending { it.createdAt }
@@ -92,17 +154,21 @@ class MockItemsServer(
         val district = viewerDistrict(user)
         val text = request.text.trim()
         val condition = request.condition?.let(Condition::valueOf)
+        val ratings = reputations.all()
         return document.read { db ->
             val matches = db.visibleTo(user).filter { item ->
                 (text.isEmpty() || item.draft.matches(text)) &&
                     (request.category == null || item.draft.category == request.category) &&
                     (condition == null || item.draft.condition?.let { Condition.valueOf(it) <= condition } == true)
-            }.mapNotNull { it.toDto(district) }.filter { item ->
-                request.distanceKm == null || (item.distanceKm != null && item.distanceKm <= request.distanceKm)
+            }.mapNotNull { it.toDto(district, ratings) }.filter { item ->
+                (request.distanceKm == null || (item.distanceKm != null && item.distanceKm <= request.distanceKm)) &&
+                    item.owner.reputation.meets(request.minRating)
             }
+            val nearest = matches.sortedBy { it.distanceKm ?: Double.POSITIVE_INFINITY }
             val sorted = when (SearchSort.valueOf(request.sort)) {
                 SearchSort.NEWEST -> matches.sortedByDescending { it.createdAt }
-                SearchSort.NEAREST -> matches.sortedBy { it.distanceKm ?: Double.POSITIVE_INFINITY }
+                SearchSort.NEAREST -> nearest
+                SearchSort.BEST_RATED -> nearest.sortedByDescending { it.owner.reputation.rankedAverage() }
             }
             MockReply.json(HttpStatusCode.OK, sorted)
         }
@@ -119,20 +185,22 @@ class MockItemsServer(
 
     private suspend fun detail(user: String, id: String): MockReply {
         val district = viewerDistrict(user)
+        val ratings = reputations.all()
         return document.read { db ->
             val item = db.listings.find { it.id == id && it.status != StoredStatus.DRAFT }
                 ?.takeIf { it.ownerId == user || id !in db.hidden[user].orEmpty() }
-            item?.toDto(district)?.let { MockReply.json(HttpStatusCode.OK, it) } ?: notFound()
+            item?.toDto(district, ratings)?.let { MockReply.json(HttpStatusCode.OK, it) } ?: notFound()
         }
     }
 
     private suspend fun ownerProfile(user: String, ownerId: String): MockReply {
         val district = viewerDistrict(user)
+        val ratings = reputations.all()
         return document.read { db ->
             val published = db.listings.filter { it.ownerId == ownerId && it.status != StoredStatus.DRAFT }
-            val owner = published.firstOrNull()?.owner() ?: return@read notFound()
+            val owner = published.firstOrNull()?.owner(ratings) ?: return@read notFound()
             val active = published.filter { it.status == StoredStatus.ACTIVE && it.id !in db.hidden[user].orEmpty() }
-            MockReply.json(HttpStatusCode.OK, OwnerProfileDto(owner, active.mapNotNull { it.toDto(district) }))
+            MockReply.json(HttpStatusCode.OK, OwnerProfileDto(owner, active.mapNotNull { it.toDto(district, ratings) }))
         }
     }
 
@@ -140,10 +208,11 @@ class MockItemsServer(
         val status = StoredStatus.entries.firstOrNull { it.name.equals(statusPath, ignoreCase = true) }
         if (status == null || status == StoredStatus.DRAFT) return notFound()
         val district = viewerDistrict(user)
+        val ratings = reputations.all()
         return document.read { db ->
             val own = db.listings.filter { it.ownerId == user && it.status == status }
                 .sortedByDescending { it.updatedAt }
-            MockReply.json(HttpStatusCode.OK, own.mapNotNull { it.toDto(district) })
+            MockReply.json(HttpStatusCode.OK, own.mapNotNull { it.toDto(district, ratings) })
         }
     }
 
@@ -178,28 +247,39 @@ class MockItemsServer(
         }
     }
 
-    private suspend fun publish(user: String, id: String): MockReply = document.update { db ->
-        val old = db.draftOf(user, id) ?: return@update notFound()
+    private suspend fun publish(user: String, id: String): MockReply {
+        val ratings = reputations.all()
+        return document.update { db -> publish(db, user, id, ratings) }
+    }
+
+    private fun publish(db: ItemsDb, user: String, id: String, ratings: Map<String, ReputationDto>): MockReply {
+        val old = db.draftOf(user, id) ?: return notFound()
         if (old.draft.toDomain().validateReview().isNotEmpty()) {
-            return@update reply(HttpStatusCode.UnprocessableEntity, ItemsErrorCodes.INVALID_DRAFT)
+            return reply(HttpStatusCode.UnprocessableEntity, ItemsErrorCodes.INVALID_DRAFT)
         }
         val published = old.copy(status = StoredStatus.ACTIVE, updatedAt = clock.millis())
         db.listings[db.listings.indexOfFirst { it.id == id }] = published
-        MockReply.json(HttpStatusCode.OK, published.toDto(published.draft.district) ?: return@update notFound())
+        val dto = published.toDto(published.draft.district, ratings) ?: return notFound()
+        return MockReply.json(HttpStatusCode.OK, dto)
     }
 
     private suspend fun setStatus(user: String, id: String, statusName: String): MockReply {
-        val status = StoredStatus.entries.firstOrNull { it.name == statusName && it != StoredStatus.DRAFT }
+        val status = OWNER_STATUSES.firstOrNull { it.name == statusName }
             ?: return reply(HttpStatusCode.UnprocessableEntity, ItemsErrorCodes.INVALID_STATUS)
         val district = viewerDistrict(user)
+        val ratings = reputations.all()
         return document.update { db ->
             val index = db.listings.indexOfFirst {
                 it.id == id && it.ownerId == user && it.status != StoredStatus.DRAFT
             }
             if (index < 0) return@update notFound()
+            // Reserved and traded listings follow their exchange; the owner cannot pause or resume them.
+            if (db.listings[index].status !in OWNER_STATUSES) {
+                return@update reply(HttpStatusCode.Conflict, ItemsErrorCodes.INVALID_STATUS)
+            }
             val changed = db.listings[index].copy(status = status, updatedAt = clock.millis())
             db.listings[index] = changed
-            changed.toDto(district)?.let { MockReply.json(HttpStatusCode.OK, it) } ?: notFound()
+            changed.toDto(district, ratings)?.let { MockReply.json(HttpStatusCode.OK, it) } ?: notFound()
         }
     }
 
@@ -246,6 +326,9 @@ class MockItemsServer(
         private const val MAX_RECENT = 10
         private const val MAX_SUGGESTIONS = 10
 
+        /** The statuses an owner can move a listing between with "Pausar" and "Reanudar". */
+        private val OWNER_STATUSES = setOf(StoredStatus.ACTIVE, StoredStatus.PAUSED)
+
         /** The interests of Figma 1.19 that match a listing category; the others have no listings yet. */
         private val INTEREST_CATEGORIES = mapOf(
             "hogar" to Category.HOME.name,
@@ -261,7 +344,7 @@ class MockItemsServer(
 }
 
 @Serializable
-internal enum class StoredStatus { DRAFT, ACTIVE, PAUSED }
+internal enum class StoredStatus { DRAFT, ACTIVE, PAUSED, RESERVED, TRADED }
 
 /** A listing or draft as the mock server keeps it. */
 @Serializable
@@ -275,12 +358,13 @@ internal data class StoredListing(
     val createdAt: Long,
     val updatedAt: Long,
 ) {
-    fun owner() = OwnerDto(ownerId, ownerName, draft.district, ownerSince)
+    fun owner(ratings: Map<String, ReputationDto> = emptyMap()) =
+        OwnerDto(ownerId, ownerName, draft.district, ownerSince, ratings[ownerId] ?: ReputationDto())
 
     fun toDraftDto() = SavedDraftDto(id, draft, updatedAt)
 
     /** Null when the record is not a complete listing, which only a draft can be. */
-    fun toDto(viewerDistrict: String?): ListingDto? {
+    fun toDto(viewerDistrict: String?, ratings: Map<String, ReputationDto> = emptyMap()): ListingDto? {
         val category = draft.category ?: return null
         val condition = draft.condition ?: return null
         if (draft.photos.isEmpty() || status == StoredStatus.DRAFT) return null
@@ -293,7 +377,7 @@ internal data class StoredListing(
             wants = draft.wants,
             district = draft.district,
             status = status.name,
-            owner = owner(),
+            owner = owner(ratings),
             createdAt = createdAt,
             updatedAt = updatedAt,
             description = draft.description,
@@ -306,6 +390,16 @@ internal data class StoredListing(
     }
 }
 
+/** Whether an owner passes the "Reputación mínima" filter: unrated people always do (D9). */
+private fun ReputationDto.meets(minRating: Double?): Boolean {
+    val rated = average?.takeIf { reviewCount >= Reputation.MIN_REVIEWS_FOR_AVERAGE } ?: return true
+    return minRating == null || rated >= minRating
+}
+
+/** The average used to rank "Mejor calificado"; unrated owners sort after every rated one. */
+private fun ReputationDto.rankedAverage(): Double =
+    average?.takeIf { reviewCount >= Reputation.MIN_REVIEWS_FOR_AVERAGE } ?: Double.NEGATIVE_INFINITY
+
 /** Whether the title or description contains [text], ignoring case. */
 private fun DraftDto.matches(text: String) =
     title.contains(text, ignoreCase = true) || description.orEmpty().contains(text, ignoreCase = true)
@@ -315,7 +409,18 @@ internal data class ItemsDb(
     val listings: MutableList<StoredListing> = seedListings().toMutableList(),
     val hidden: MutableMap<String, List<String>> = mutableMapOf(),
     val recent: MutableMap<String, List<String>> = mutableMapOf(),
+    /** Version of the seed this store holds; older stores get the listings later seeds added. */
+    var seedVersion: Int = 1,
 ) {
+    /** Adds the seed listings this store predates (by id, so nothing the user changed is overwritten). */
+    fun addMissingSeed(now: Long): Boolean {
+        if (seedVersion >= SEED_VERSION) return false
+        val known = listings.map { it.id }.toSet()
+        listings.addAll(exchangeSeedListings(now).filter { it.id !in known })
+        seedVersion = SEED_VERSION
+        return true
+    }
+
     /** Active listings of other people that [user] has not hidden: what feed and search draw from. */
     fun visibleTo(user: String): List<StoredListing> = listings.filter {
         it.status == StoredStatus.ACTIVE && it.ownerId != user && it.id !in hidden[user].orEmpty()
@@ -323,4 +428,9 @@ internal data class ItemsDb(
 
     fun draftOf(user: String, id: String): StoredListing? =
         listings.find { it.id == id && it.ownerId == user && it.status == StoredStatus.DRAFT }
+
+    companion object {
+        /** 2: the reserved and traded listings of the phase 4 exchanges seed. */
+        const val SEED_VERSION = 2
+    }
 }

@@ -241,5 +241,10 @@ internal fun listingSubtitle(listing: Listing): String {
             R.string.my_listings_paused_since,
             PausedDate.format(listing.updatedAt.atZone(ZoneId.systemDefault())),
         )
+        // "Mis publicaciones" lists only active and paused listings; reserved ones keep their publish age.
+        ListingStatus.RESERVED, ListingStatus.TRADED -> stringResource(
+            R.string.my_listings_published_ago,
+            listingAge(listing.createdAt, now).text(),
+        )
     }
 }

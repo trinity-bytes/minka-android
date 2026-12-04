@@ -10,6 +10,7 @@ import com.trinitybytes.minka.features.items.domain.Feed
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.domain.OwnerSummary
+import com.trinitybytes.minka.features.items.domain.Reputation
 import java.time.Instant
 import javax.inject.Inject
 
@@ -79,6 +80,9 @@ private fun Listing.toEntity(viewerId: String) = ListingEntity(
     createdAt = createdAt.toEpochMilli(),
     updatedAt = updatedAt.toEpochMilli(),
     distanceKm = distanceKm,
+    ownerRating = owner.reputation.average,
+    ownerReviewCount = owner.reputation.reviewCount,
+    ownerExchangeCount = owner.reputation.exchangeCount,
 )
 
 /** Null for a row without photos, which cannot be a listing; such a row is skipped rather than shown broken. */
@@ -94,7 +98,13 @@ private fun ListingEntity.toDomain(): Listing? {
         wants = wants.map(Category::valueOf),
         district = district,
         status = ListingStatus.valueOf(status),
-        owner = OwnerSummary(ownerId, ownerName, ownerDistrict, ownerMemberSince?.let(Instant::ofEpochMilli)),
+        owner = OwnerSummary(
+            id = ownerId,
+            name = ownerName,
+            district = ownerDistrict,
+            memberSince = ownerMemberSince?.let(Instant::ofEpochMilli),
+            reputation = Reputation(ownerReviewCount, ownerRating, ownerExchangeCount),
+        ),
         createdAt = Instant.ofEpochMilli(createdAt),
         updatedAt = Instant.ofEpochMilli(updatedAt),
         description = description,

@@ -265,8 +265,61 @@ class SearchViewModelTest {
         assertEquals(SearchSort.NEAREST, draft.sort)
     }
 
-    @Test fun `only the phase 3 sorts exist`() {
-        assertEquals(listOf(SearchSort.NEAREST, SearchSort.NEWEST), SearchSort.entries)
+    @Test fun `Reputación mínima reaches the query, counts as a filter and survives process death`() =
+        runTest(dispatcher) {
+            val handle = SavedStateHandle()
+            val viewModel = model(handle)
+            viewModel.onTextChange("bici")
+            viewModel.onSubmit()
+            advanceUntilIdle()
+            viewModel.openFilters()
+            viewModel.setDraftMinRating(4.5)
+            advanceUntilIdle()
+            assertEquals(4.5, items.queries.last().minRating!!, 0.0)
+            assertEquals(4.5, viewModel.state.value.filterSheet!!.draft.minRating!!, 0.0)
+            viewModel.setDraftSort(SearchSort.BEST_RATED)
+            viewModel.applyFilters()
+            advanceUntilIdle()
+            val applied = items.queries.last()
+            assertEquals(4.5, applied.minRating!!, 0.0)
+            assertEquals(SearchSort.BEST_RATED, applied.sort)
+            assertEquals(1, viewModel.state.value.filters.activeCount)
+
+            items.queries.clear()
+            model(handle)
+            advanceUntilIdle()
+            assertEquals(4.5, items.queries.last().minRating!!, 0.0)
+            assertEquals(SearchSort.BEST_RATED, items.queries.last().sort)
+        }
+
+    @Test fun `Todas, Limpiar and Quitar filtros drop the minimum reputation`() = runTest(dispatcher) {
+        val viewModel = model()
+        viewModel.onTextChange("bici")
+        viewModel.onSubmit()
+        advanceUntilIdle()
+        viewModel.openFilters()
+        viewModel.setDraftMinRating(3.0)
+        viewModel.setDraftMinRating(null)
+        assertNull(viewModel.state.value.filterSheet!!.draft.minRating)
+        viewModel.setDraftMinRating(4.0)
+        viewModel.clearDraft()
+        assertNull(viewModel.state.value.filterSheet!!.draft.minRating)
+        viewModel.setDraftMinRating(4.0)
+        viewModel.applyFilters()
+        advanceUntilIdle()
+        viewModel.removeFilters()
+        advanceUntilIdle()
+        assertNull(viewModel.state.value.filters.minRating)
+        assertNull(items.queries.last().minRating)
+        assertEquals(0, viewModel.state.value.filters.activeCount)
+    }
+
+    @Test fun `the reputation chips are Todas, 3, 4 and 4,5 or more`() {
+        assertEquals(listOf(null, 3.0, 4.0, 4.5), MIN_RATING_OPTIONS)
+    }
+
+    @Test fun `phase 4 adds Mejor calificado after the phase 3 sorts`() {
+        assertEquals(listOf(SearchSort.NEAREST, SearchSort.NEWEST, SearchSort.BEST_RATED), SearchSort.entries)
     }
 
     @Test fun `Quitar filtros drops every filter and keeps the text`() = runTest(dispatcher) {

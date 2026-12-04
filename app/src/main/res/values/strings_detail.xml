@@ -7,7 +7,6 @@
     <string name="detail_share_title">Compartir publicación</string>
     <string name="detail_meta">%1$s · publicada %2$s</string>
     <string name="detail_photo_position">Foto %1$d de %2$d</string>
-    <string name="detail_owner_member_since">Miembro desde %1$s</string>
     <string name="detail_view_profile">Ver perfil</string>
     <string name="detail_wants_title">Busca a cambio</string>
     <string name="detail_estimated_value">Valor estimado</string>

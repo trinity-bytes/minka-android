@@ -4,7 +4,10 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.trinitybytes.minka.features.exchanges.presentation.ExchangeThreadRoute
+import com.trinitybytes.minka.features.exchanges.presentation.ProposeRoute
 import com.trinitybytes.minka.features.profile.presentation.OwnerProfileRoute
+import com.trinitybytes.minka.navigation.ExchangesRequest
 import com.trinitybytes.minka.navigation.ShellNavigator
 import kotlinx.serialization.Serializable
 
@@ -21,6 +24,11 @@ fun EntryProviderScope<NavKey>.detailEntries(navigator: ShellNavigator) {
             onBack = navigator::back,
             onOpenOwner = { ownerId -> navigator.open(OwnerProfileRoute(ownerId)) },
             onFindSimilar = navigator::openSearch,
+            onPropose = { navigator.open(ProposeRoute(key.listingId)) },
+            onViewProposal = { id -> navigator.open(ExchangeThreadRoute(id)) },
+            onViewProposals = { listing ->
+                navigator.showExchanges(ExchangesRequest.FilterByListing(listing.id, listing.title))
+            },
         )
     }
 }

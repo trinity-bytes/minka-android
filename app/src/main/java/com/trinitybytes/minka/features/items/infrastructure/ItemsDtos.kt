@@ -8,6 +8,7 @@ import com.trinitybytes.minka.features.items.domain.ListingDraft
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 import com.trinitybytes.minka.features.items.domain.OwnerProfile
 import com.trinitybytes.minka.features.items.domain.OwnerSummary
+import com.trinitybytes.minka.features.items.domain.Reputation
 import com.trinitybytes.minka.features.items.domain.SavedDraft
 import com.trinitybytes.minka.features.items.domain.SearchQuery
 import com.trinitybytes.minka.features.items.domain.SearchSort
@@ -25,9 +26,27 @@ data class OwnerDto(
     val name: String,
     val district: String,
     val memberSince: Long? = null,
+    val reputation: ReputationDto = ReputationDto(),
 ) {
-    fun toDomain() = OwnerSummary(id, name, district, memberSince?.let(Instant::ofEpochMilli))
+    fun toDomain() = OwnerSummary(id, name, district, memberSince?.let(Instant::ofEpochMilli), reputation.toDomain())
 }
+
+/** A person's reputation; [average] is only sent from three revealed reviews (D9). */
+@Serializable
+data class ReputationDto(
+    val reviewCount: Int = 0,
+    val average: Double? = null,
+    val exchangeCount: Int = 0,
+) {
+    /** The average is dropped below the minimum even if a server sent one, so the UI never shows it. */
+    fun toDomain() = Reputation(
+        reviewCount = reviewCount,
+        average = average?.takeIf { reviewCount >= Reputation.MIN_REVIEWS_FOR_AVERAGE },
+        exchangeCount = exchangeCount,
+    )
+}
+
+internal fun Reputation.toDto() = ReputationDto(reviewCount, average, exchangeCount)
 
 /** A published listing: unlike [DraftDto], its required fields cannot be missing. */
 @Serializable
@@ -129,6 +148,7 @@ data class SearchRequest(
     val condition: String? = null,
     val distanceKm: Double? = null,
     val sort: String = SearchSort.NEAREST.name,
+    val minRating: Double? = null,
 )
 
 @Serializable
@@ -137,7 +157,8 @@ data class TextRequest(val text: String)
 @Serializable
 data class StatusRequest(val status: String)
 
-internal fun SearchQuery.toRequest() = SearchRequest(text, category?.name, condition?.name, distanceKm, sort.name)
+internal fun SearchQuery.toRequest() =
+    SearchRequest(text, category?.name, condition?.name, distanceKm, sort.name, minRating)
 
 internal fun ListingDraft.toDto() = DraftDto(
     photos = photos,

@@ -24,7 +24,8 @@ class MockItemsServerTest {
             MockSessions { it.takeIf { token -> token != "revoked" } },
             Clock.systemUTC(),
             MockUserNames { it },
-        ) { ProfileDto() }.routes().first { it.method == method && it.match(segments.toList()) != null }
+            profiles = { ProfileDto() },
+        ).routes().first { it.method == method && it.match(segments.toList()) != null }
 
     @Test
     fun `drafts and status changes persist when the server restarts`() = runTest {

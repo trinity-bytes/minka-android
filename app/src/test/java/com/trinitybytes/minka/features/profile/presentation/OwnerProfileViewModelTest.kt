@@ -1,7 +1,18 @@
 package com.trinitybytes.minka.features.profile.presentation
 
 import com.trinitybytes.minka.core.domain.Outcome
+import com.trinitybytes.minka.features.exchanges.application.BlockPerson
+import com.trinitybytes.minka.features.exchanges.application.GetBlockedPeople
+import com.trinitybytes.minka.features.exchanges.application.GetReviews
+import com.trinitybytes.minka.features.exchanges.application.UnblockPerson
+import com.trinitybytes.minka.features.exchanges.domain.ExchangesError
+import com.trinitybytes.minka.features.exchanges.domain.Review
+import com.trinitybytes.minka.features.exchanges.domain.Reviews
+import com.trinitybytes.minka.features.exchanges.presentation.FakeExchangesRepository
 import com.trinitybytes.minka.features.items.application.GetOwnerProfile
+import com.trinitybytes.minka.features.items.domain.Reputation
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import com.trinitybytes.minka.features.items.domain.ItemsError
 import com.trinitybytes.minka.features.items.domain.OwnerProfile
 import java.time.Instant
@@ -10,6 +21,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -29,7 +41,16 @@ class OwnerProfileViewModelTest {
 
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = OwnerProfileViewModel(GetOwnerProfile(repository), "ana")
+    private val exchanges = FakeExchangesRepository()
+
+    private fun viewModel() = OwnerProfileViewModel(
+        GetOwnerProfile(repository),
+        GetBlockedPeople(exchanges),
+        BlockPerson(exchanges),
+        UnblockPerson(exchanges),
+        GetReviews(exchanges),
+        "ana",
+    )
 
     @Test fun `shows the owner and their active listings`() = runTest(dispatcher) {
         repository.profile = Outcome.Success(OwnerProfile(ANA, listOf(listing("a"))))
@@ -73,5 +94,63 @@ class OwnerProfileViewModelTest {
         advanceUntilIdle()
         assertFalse(model.state.value.offline)
         assertEquals("Ana Quispe", model.state.value.profile?.owner?.name)
+    }
+
+    @Test fun `the menu offers Bloquear, then Desbloquear once blocked (11_14, D8)`() = runTest(dispatcher) {
+        repository.profile = Outcome.Success(OwnerProfile(ANA, emptyList()))
+        val model = viewModel()
+        advanceUntilIdle()
+        assertEquals(false, model.state.value.blocked)
+
+        model.block()
+        advanceUntilIdle()
+        assertEquals(true, model.state.value.blocked)
+        assertTrue("block:ana" in exchanges.calls)
+        assertEquals(setOf("ana"), exchanges.blocked)
+
+        model.unblock()
+        advanceUntilIdle()
+        assertEquals(false, model.state.value.blocked)
+        assertTrue("unblock:ana" in exchanges.calls)
+        assertTrue(exchanges.blocked.isEmpty())
+    }
+
+    @Test fun `someone already blocked opens with Desbloquear`() = runTest(dispatcher) {
+        repository.profile = Outcome.Success(OwnerProfile(ANA, emptyList()))
+        exchanges.blocked += "ana"
+        val model = viewModel()
+        advanceUntilIdle()
+        assertEquals(true, model.state.value.blocked)
+    }
+
+    @Test fun `a failed unblock keeps the person blocked and says so`() = runTest(dispatcher) {
+        repository.profile = Outcome.Success(OwnerProfile(ANA, emptyList()))
+        exchanges.blocked += "ana"
+        val model = viewModel()
+        advanceUntilIdle()
+        exchanges.actionFailure = ExchangesError.Offline
+        val failed = backgroundScope.launch { assertEquals(OwnerProfileEvent.ActionFailed, model.events.first()) }
+        model.unblock()
+        advanceUntilIdle()
+        runCurrent()
+        assertTrue(failed.isCompleted)
+        assertEquals(true, model.state.value.blocked)
+    }
+
+    @Test fun `the Reseñas tab loads the revealed reviews once`() = runTest(dispatcher) {
+        repository.profile = Outcome.Success(OwnerProfile(ANA, emptyList()))
+        val review = Review("Lucía M.", 5, "Muy amable", emptyList(), Instant.EPOCH)
+        exchanges.reviews = Outcome.Success(Reviews(Reputation.of(listOf(5), 1), listOf(review)))
+        val model = viewModel()
+        advanceUntilIdle()
+        assertEquals(OwnerProfileTab.LISTINGS, model.state.value.tab)
+        assertNull(model.state.value.reviews)
+        model.selectTab(OwnerProfileTab.REVIEWS)
+        model.selectTab(OwnerProfileTab.LISTINGS)
+        model.selectTab(OwnerProfileTab.REVIEWS)
+        advanceUntilIdle()
+        assertEquals(OwnerProfileTab.REVIEWS, model.state.value.tab)
+        assertEquals(listOf(review), model.state.value.reviews?.reviews)
+        assertEquals(1, exchanges.calls.count { it == "reviewsOf:ana" })
     }
 }

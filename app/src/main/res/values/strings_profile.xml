@@ -11,8 +11,8 @@
     <string name="my_listings_filter_active">Activas</string>
     <string name="my_listings_filter_paused">Pausadas</string>
     <string name="my_listings_filter_drafts">Borradores</string>
-    <string name="my_listings_badge_active">Activo</string>
-    <string name="my_listings_badge_paused">Pausado</string>
+    <string name="my_listings_badge_active">Activa</string>
+    <string name="my_listings_badge_paused">Pausada</string>
     <string name="my_listings_badge_draft">Borrador</string>
     <string name="my_listings_published_ago">Publicado %1$s</string>
     <string name="my_listings_paused_since">Pausada desde el %1$s</string>
@@ -52,4 +52,13 @@
     <string name="owner_profile_not_found_title">Este perfil no está disponible</string>
     <string name="owner_profile_not_found_body">Puede que la persona ya no esté en Mink\'a.</string>
     <string name="owner_profile_back">Volver</string>
+
+    <!-- 11.02 and 11.14: reviews tab and blocking (D8). -->
+    <string name="owner_profile_more">Más opciones</string>
+    <string name="owner_profile_block">Bloquear</string>
+    <string name="owner_profile_unblock">Desbloquear</string>
+    <string name="owner_profile_tab_reviews">Reseñas</string>
+    <string name="owner_profile_blocked">Bloqueaste a %1$s</string>
+    <string name="owner_profile_unblocked">Desbloqueaste a %1$s</string>
+    <string name="owner_profile_reviews_failed">No pudimos cargar las reseñas.</string>
 </resources>

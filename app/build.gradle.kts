@@ -98,6 +98,10 @@ dependencies {
     // Images
     implementation(libs.coil.compose)
 
+    // Closing an exchange: system code scanner (no CAMERA permission) and QR generation
+    implementation(libs.play.services.code.scanner)
+    implementation(libs.zxing.core)
+
     // Unit tests
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -108,4 +112,6 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    // Room MigrationTestHelper (ItemsDatabase 1 -> 2)
+    androidTestImplementation(libs.androidx.room.testing)
 }

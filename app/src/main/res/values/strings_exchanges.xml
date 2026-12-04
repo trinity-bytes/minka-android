@@ -1,0 +1,369 @@
+<resources>
+    <!-- Intercambios, Figma flow 06 (6.01–6.07, 6.20–6.27). -->
+    <string name="exchanges_title">Intercambios</string>
+    <string name="exchanges_tab_active">Activos</string>
+    <string name="exchanges_tab_history">Historial</string>
+    <string name="exchanges_group_to_rate">Por calificar</string>
+    <string name="exchanges_group_to_answer">Por responder</string>
+    <string name="exchanges_group_coordinating">En coordinación</string>
+    <string name="exchanges_group_waiting">Esperando respuesta</string>
+    <string name="exchanges_rate">Calificar</string>
+    <string name="exchanges_trade">%1$s ⇄ %2$s</string>
+    <plurals name="exchanges_objects">
+        <item quantity="one">%d objeto</item>
+        <item quantity="other">%d objetos</item>
+    </plurals>
+    <string name="exchanges_row_proposal_from">Propuesta de %1$s</string>
+    <string name="exchanges_row_for_your">Por tu %1$s</string>
+    <string name="exchanges_row_offers">Te ofrece %1$s</string>
+    <plurals name="exchanges_unread">
+        <item quantity="one">%d mensaje sin leer</item>
+        <item quantity="other">%d mensajes sin leer</item>
+    </plurals>
+    <string name="exchanges_yesterday">Ayer</string>
+    <string name="exchanges_loading">Cargando intercambios</string>
+    <string name="exchanges_offline">Sin conexión. Ves lo último guardado.</string>
+    <string name="exchanges_retry">Reintentar</string>
+    <string name="exchanges_filter_clear">Quitar filtro: %1$s</string>
+    <string name="exchanges_filter_empty">Ya no hay propuestas por responder para esta publicación.</string>
+    <string name="exchanges_pick_title">Elige un intercambio</string>
+    <string name="exchanges_pick_body">Su hilo, el encuentro y el cierre aparecen aquí.</string>
+    <string name="exchanges_empty_title">Aún no tienes intercambios</string>
+    <string name="exchanges_empty_body">Propón un intercambio desde cualquier publicación y síguelo paso a paso aquí.</string>
+    <string name="exchanges_empty_sticker">Sin dinero de por medio</string>
+    <string name="exchanges_explore">Explorar cerca de ti</string>
+    <string name="exchanges_active_empty_title">No tienes intercambios activos</string>
+    <string name="exchanges_active_empty_body">Los que ya cerraste siguen en Historial. Propón uno nuevo desde cualquier publicación.</string>
+    <string name="exchanges_view_history">Ver historial</string>
+    <string name="exchanges_history_empty_title">Aún no hay intercambios cerrados</string>
+    <string name="exchanges_history_empty_body">Aquí verás los intercambios finalizados, cancelados, rechazados o vencidos.</string>
+    <string name="exchanges_rejected">Rechazaste la propuesta de %1$s</string>
+    <string name="exchanges_undo">Deshacer</string>
+    <string name="exchanges_action_failed">No se pudo completar. Inténtalo de nuevo.</string>
+
+    <!-- Status badges (finding 21). -->
+    <string name="exchange_badge_new">Nueva</string>
+    <string name="exchange_badge_sent">Enviada</string>
+    <string name="exchange_badge_coordinating">En coordinación</string>
+    <string name="exchange_badge_meeting_fixed">Encuentro fijado</string>
+    <string name="exchange_badge_completed">Finalizado</string>
+    <string name="exchange_badge_rejected">Rechazada</string>
+    <string name="exchange_badge_withdrawn">Retirada</string>
+    <string name="exchange_badge_expired">Vencida</string>
+    <string name="exchange_badge_cancelled">Cancelado</string>
+
+    <!-- Exchange stepper (component 516:332, E3). -->
+    <string name="exchange_step_proposal">Propuesta</string>
+    <string name="exchange_step_coordination">Coordinación</string>
+    <string name="exchange_step_closing">Cierre</string>
+    <string name="exchange_step_rating">Calificación</string>
+    <string name="exchange_step_compact">Paso %1$d de %2$d · %3$s</string>
+    <string name="exchange_step_description">Paso %1$d de %2$d: %3$s</string>
+    <string name="exchange_steps_done">Los %1$d pasos completados</string>
+
+    <!-- Propose, 6.01–6.03, 6.20, 6.21. -->
+    <string name="propose_title">¿Qué ofreces?</string>
+    <string name="propose_for">Para: %1$s</string>
+    <string name="propose_owner_line">%1$s · %2$s</string>
+    <string name="propose_wants">Busca:</string>
+    <string name="propose_mine">Tus publicaciones</string>
+    <string name="propose_count">%1$d de %2$d</string>
+    <string name="propose_pick_one">Elige al menos un objeto</string>
+    <string name="propose_row_meta">%1$s · %2$s</string>
+    <string name="propose_message_label">Mensaje (opcional)</string>
+    <string name="propose_message_placeholder">Cuéntale por qué te interesa</string>
+    <string name="propose_send">Enviar propuesta</string>
+    <string name="propose_send_failed">No se pudo enviar la propuesta. Inténtalo de nuevo.</string>
+    <string name="propose_discard_title">¿Descartar la propuesta?</string>
+    <string name="propose_discard_body">Perderás los objetos que elegiste y tu mensaje.</string>
+    <string name="propose_discard_keep">Seguir editando</string>
+    <string name="propose_discard_confirm">Descartar</string>
+    <string name="propose_empty_title">Aún no tienes publicaciones</string>
+    <string name="propose_empty_body">Publica algo que ya no uses para poder ofrecerlo.</string>
+    <string name="propose_empty_action">Publicar un objeto</string>
+    <string name="propose_empty_sticker">Tu primer objeto</string>
+    <string name="propose_sent_title">Propuesta enviada</string>
+    <string name="propose_sent_body">%1$s recibirá tu oferta. Verás su respuesta en Intercambios.</string>
+    <string name="propose_sent_open">Ir al intercambio</string>
+    <string name="propose_sent_keep_exploring">Seguir explorando</string>
+    <string name="listing_status_reserved">Reservada</string>
+    <string name="listing_status_paused">Pausada</string>
+    <string name="listing_status_traded">Intercambiada</string>
+
+    <!-- Thread, 6.07 (the full thread is T3). -->
+    <string name="thread_offers_you">Te ofrece</string>
+    <string name="thread_you_offer">Ofreces</string>
+    <string name="thread_accept">Aceptar</string>
+    <string name="thread_reject">Rechazar</string>
+    <string name="thread_loading">Cargando intercambio</string>
+    <string name="thread_open_listing">Abrir %1$s</string>
+
+    <!-- Listing detail carryovers (4.01, 4.02, 4.03, 4.10). -->
+    <string name="detail_propose">Proponer intercambio</string>
+    <string name="detail_view_my_proposal">Ver tu propuesta</string>
+    <string name="detail_tag_reserved">Reservada</string>
+    <string name="detail_reserved_notice">Está reservada en un intercambio con otra persona.</string>
+    <string name="detail_find_similar">Ver objetos similares</string>
+    <plurals name="detail_view_proposals">
+        <item quantity="one">Ver la propuesta</item>
+        <item quantity="other">Ver las %d propuestas</item>
+    </plurals>
+    <string name="detail_proposal_offers">%1$s ofrece %2$s</string>
+
+    <!-- Owner reputation (finding 8, D9). -->
+    <string name="reputation_average">%1$s de 5</string>
+    <string name="reputation_none">Sin reseñas aún</string>
+    <plurals name="reputation_reviews">
+        <item quantity="one">%d reseña</item>
+        <item quantity="other">%d reseñas</item>
+    </plurals>
+    <plurals name="reputation_exchanges">
+        <item quantity="one">%d intercambio</item>
+        <item quantity="other">%d intercambios</item>
+    </plurals>
+    <!-- Thread, chat and coordination: 6.08–6.10, 6.16, 6.29–6.40, 7.01–7.08 (finding 15). -->
+    <string name="thread_more">Más opciones</string>
+    <string name="thread_menu_profile">Ver perfil de %1$s</string>
+    <string name="thread_menu_withdraw">Retirar propuesta</string>
+    <string name="thread_menu_cancel">Cancelar intercambio</string>
+    <string name="thread_menu_block">Bloquear</string>
+    <string name="thread_menu_unblock">Desbloquear</string>
+    <string name="thread_today">Hoy</string>
+    <string name="thread_yesterday">Ayer</string>
+    <string name="thread_read">Leído</string>
+    <string name="thread_sending">Enviando</string>
+    <string name="thread_failed">No enviado. Toca el mensaje para reintentar o eliminar.</string>
+    <string name="thread_failed_retry">Reintentar</string>
+    <string name="thread_failed_delete">Eliminar</string>
+    <string name="thread_message_mine">Tú, %1$s: %2$s</string>
+    <string name="thread_message_theirs">%1$s, %2$s: %3$s</string>
+    <string name="thread_new_message">Mensaje de %1$s: %2$s</string>
+    <string name="thread_composer_placeholder">Escribe un mensaje</string>
+    <string name="thread_templates">Plantillas</string>
+    <string name="thread_send">Enviar</string>
+    <string name="thread_empty_title">Saluda a %1$s y propón un punto de encuentro</string>
+    <string name="thread_empty_title_meeting">Saluda a %1$s</string>
+    <string name="thread_empty_body">Por tu seguridad, Mink\'a nunca muestra tu teléfono ni tu correo.</string>
+    <string name="thread_empty_pill">Sin teléfonos ni correos</string>
+    <string name="thread_warning_phone">Parece un número de teléfono</string>
+    <string name="thread_warning_email">Parece un correo electrónico</string>
+    <string name="thread_warning_body">Por tu seguridad, coordina por este chat. Puedes enviarlo igual.</string>
+
+    <!-- Quick templates, 7.02. -->
+    <string name="template_place">Proponer lugar</string>
+    <string name="template_place_body">Comparte un punto seguro cercano</string>
+    <string name="template_time">Proponer hora</string>
+    <string name="template_time_body">Elige día y hora del encuentro</string>
+    <string name="template_confirm">Confirmar encuentro</string>
+    <string name="template_confirm_body">Fija el lugar y la hora acordados</string>
+    <string name="template_confirm_text">Confirmo el encuentro. ¡Nos vemos!</string>
+    <string name="template_cancel">Cancelar encuentro</string>
+    <string name="template_cancel_body">Avisa con tiempo a %1$s</string>
+    <string name="template_cancel_text">No podré llegar al encuentro. ¿Lo cambiamos?</string>
+    <string name="template_on_my_way">Llego en 10 min</string>
+    <string name="template_on_my_way_body">Avisa que vas en camino</string>
+    <string name="template_on_my_way_text">Llego en 10 min.</string>
+
+    <!-- System notices in the thread. -->
+    <string name="event_accepted_mine">Aceptaste la propuesta</string>
+    <string name="event_accepted_theirs">%1$s aceptó tu propuesta</string>
+    <string name="event_auto_declined">%1$s aceptó otra propuesta</string>
+    <string name="event_rejected_mine">Rechazaste la propuesta</string>
+    <string name="event_rejected_theirs">%1$s rechazó tu propuesta</string>
+    <string name="event_withdrawn_mine">Retiraste tu propuesta</string>
+    <string name="event_withdrawn_theirs">%1$s retiró su propuesta</string>
+    <string name="event_expired_proposer">Venció: %1$s no respondió en 7 días</string>
+    <string name="event_expired_owner">Venció: no respondiste en 7 días</string>
+    <string name="event_cancelled_mine">Cancelaste el intercambio</string>
+    <string name="event_cancelled_theirs">%1$s canceló el intercambio</string>
+    <string name="event_meeting_accepted_mine">Aceptaste el encuentro</string>
+    <string name="event_meeting_accepted_theirs">%1$s aceptó el encuentro</string>
+    <string name="event_meeting_withdrawn_mine">Retiraste tu propuesta de encuentro</string>
+    <string name="event_meeting_withdrawn_theirs">%1$s retiró su propuesta de encuentro</string>
+    <string name="event_close_confirmed_mine">Confirmaste el cierre</string>
+    <string name="event_close_confirmed_theirs">%1$s confirmó el cierre</string>
+    <string name="event_completed">Intercambio completado</string>
+    <string name="thread_blocked_pill">Bloqueaste a %1$s</string>
+    <string name="thread_reserved_title">Tu %1$s quedó Reservada</string>
+    <string name="thread_reserved_body">Nadie más puede proponer por ella mientras coordinan. Las otras propuestas se rechazaron con un aviso.</string>
+    <string name="thread_accepted_body">Tus publicaciones ofrecidas quedaron Reservadas mientras coordinan.</string>
+    <string name="thread_offered_still_active">Tus publicaciones ofrecidas siguen Activas.</string>
+    <string name="thread_listing_active_again">Tu %1$s volvió a estar Activa.</string>
+    <string name="thread_listings_active_again">Tus publicaciones volvieron a estar Activas.</string>
+    <string name="thread_badge_active">Activa</string>
+    <string name="thread_find_similar">Ver objetos similares</string>
+    <string name="thread_view_my_listing">Ver mi publicación</string>
+    <string name="thread_withdrawn_snackbar">Retiraste tu propuesta</string>
+    <string name="thread_blocked_notice">%1$s no puede escribirte ni proponerte intercambios, y no verás sus publicaciones.</string>
+    <string name="thread_blocked_by_other">No puedes escribir en este intercambio.</string>
+    <string name="thread_unblock">Desbloquear</string>
+
+    <!-- Cancel and block dialogs, 6.40 and 7.05. -->
+    <string name="cancel_dialog_title">¿Cancelar el intercambio?</string>
+    <string name="cancel_dialog_body_one">%1$s recibirá un aviso y tu %2$s volverá a estar activa.</string>
+    <string name="cancel_dialog_body_many">%1$s recibirá un aviso y tus publicaciones volverán a estar activas.</string>
+    <string name="cancel_dialog_back">Volver</string>
+    <string name="cancel_dialog_confirm">Cancelar intercambio</string>
+    <string name="block_dialog_title">¿Bloquear a %1$s?</string>
+    <string name="block_dialog_body_ending">No podrá escribirte ni proponerte intercambios, y este intercambio se cancelará.</string>
+    <string name="block_dialog_body">No podrá escribirte ni proponerte intercambios.</string>
+    <string name="block_dialog_dismiss">Cancelar</string>
+    <string name="block_dialog_confirm">Bloquear</string>
+
+    <!-- Meeting: 6.09, 6.10, 6.34–6.37. -->
+    <string name="meeting_proposes">%1$s propone</string>
+    <string name="meeting_you_propose">Tú propones</string>
+    <string name="meeting_title">%1$s · %2$s</string>
+    <string name="meeting_place_line">%1$s · punto seguro</string>
+    <string name="meeting_fixed_line">%1$s · punto seguro · abierto %2$s</string>
+    <string name="meeting_fixed_line_always">%1$s · punto seguro · abierto 24 h</string>
+    <string name="meeting_change">Cambiar</string>
+    <string name="meeting_accept">Aceptar</string>
+    <string name="meeting_waiting">Esperando respuesta de %1$s</string>
+    <string name="meeting_withdraw">Retirar</string>
+    <string name="meeting_close">Cerrar el intercambio</string>
+    <string name="points_title">Elige un punto seguro</string>
+    <string name="points_suggested">Sugeridos</string>
+    <string name="points_near">Cerca de %1$s</string>
+    <string name="points_safe">Seguro</string>
+    <string name="points_row_meta">%1$s · %2$s · %3$s</string>
+    <string name="points_row_meta_short">%1$s · %2$s</string>
+    <string name="points_hours_note">Fuera de horario te sugerimos otro punto abierto.</string>
+    <string name="points_detail_open">%1$s · abierto de %2$s a %3$s</string>
+    <string name="points_detail_open_always">%1$s · abierto 24 h</string>
+    <string name="points_detail_why">Por qué es seguro</string>
+    <string name="points_detail_empty">Elige un punto para ver por qué es seguro.</string>
+    <string name="points_confirm">Proponer este punto</string>
+    <string name="points_loading">Cargando puntos seguros</string>
+    <string name="when_title">¿Cuándo se ven?</string>
+    <string name="when_day">Día</string>
+    <string name="when_hour">Hora</string>
+    <string name="when_today">Hoy</string>
+    <string name="when_tomorrow">Mañana</string>
+    <string name="when_opens">%1$s abre de %2$s a %3$s.</string>
+    <string name="when_opens_always">%1$s abre las 24 horas.</string>
+    <string name="when_other_time">Otra hora</string>
+    <string name="when_propose">Proponer %1$s</string>
+    <string name="when_pick_time">Elige la hora</string>
+    <string name="when_pick_cancel">Cancelar</string>
+    <string name="when_pick_ok">Aceptar</string>
+    <string name="when_pick_keyboard">Escribir la hora</string>
+    <string name="when_pick_dial">Elegir en el reloj</string>
+    <string name="when_closed_at">%1$s está cerrado a esa hora.</string>
+
+    <!-- Closing entry, 6.38 (the screens are T4). -->
+    <string name="close_sheet_title">Cerrar el intercambio</string>
+    <string name="close_sheet_body">Uno muestra su código y el otro lo escanea. Al final, los dos confirman.</string>
+    <string name="close_show_code">Mostrar mi código</string>
+    <string name="close_show_code_body">%1$s lo escanea con su teléfono</string>
+    <string name="close_scan">Escanear el de %1$s</string>
+    <string name="close_scan_body">Abre el lector de códigos</string>
+    <string name="close_type">Escribir el código</string>
+    <string name="close_type_body">Si no se puede escanear, escribe el de %1$s</string>
+
+    <!-- Closing, 6.12–6.15 and 6.41–6.48 (D1–D3, findings 11, 12, 16, 24, 30, 31, 34). -->
+    <string name="closing_show_title">Muestra este código</string>
+    <string name="closing_show_body">Pídele a %1$s que lo escanee desde su app para cerrar el intercambio.</string>
+    <string name="closing_qr_description">Código QR para cerrar el intercambio</string>
+    <string name="closing_waiting_scan">Esperando que %1$s escanee…</string>
+    <string name="closing_scan_instead">Escanear en su lugar</string>
+    <string name="closing_scan_title">Escanea el código de %1$s</string>
+    <string name="closing_scan_body">Pídele a %1$s que abra «Mostrar mi código» en este intercambio y apunta al código QR.</string>
+    <string name="closing_scan_open">Abrir el lector</string>
+    <string name="closing_scan_other_title">Este código no es de este intercambio</string>
+    <string name="closing_scan_other_body">Pídele a %1$s que abra este intercambio en su app y te muestre su código.</string>
+    <string name="closing_scan_again">Volver a escanear</string>
+    <string name="closing_scanner_unavailable">No pudimos abrir el lector. Escribe el código.</string>
+    <string name="closing_type_title">Ingresa el código</string>
+    <string name="closing_type_body">Si no puedes escanear, escribe el código que aparece en el teléfono de %1$s.</string>
+    <string name="closing_type_label">Código de %1$s</string>
+    <string name="closing_type_example">Ej.: %1$s</string>
+    <string name="closing_type_error">Este código no coincide. Revisa el teléfono de %1$s.</string>
+    <string name="closing_type_incomplete">Escribe los 4 caracteres del código.</string>
+    <string name="closing_continue">Continuar</string>
+    <string name="closing_confirm_title">Confirma el intercambio</string>
+    <string name="closing_gives">Entregas: %1$s</string>
+    <string name="closing_gets">Recibes: %1$s</string>
+    <string name="closing_counterpart_confirmed">%1$s ya confirmó</string>
+    <string name="closing_confirm">Confirmar intercambio</string>
+    <string name="closing_not_yet">Todavía no</string>
+    <string name="closing_waiting_title">Esperando a %1$s</string>
+    <string name="closing_you_confirmed">Confirmaste el intercambio</string>
+    <string name="closing_waiting_other">Esperando que %1$s confirme…</string>
+    <string name="closing_back_to_thread">Volver al hilo</string>
+    <string name="closing_completed_title">¡Trueque completado!</string>
+    <string name="closing_completed_body">Tú y %1$s confirmaron el intercambio. ¡Que lo disfruten!</string>
+    <string name="closing_gave">Entregaste: %1$s</string>
+    <string name="closing_got">Recibiste: %1$s</string>
+    <string name="closing_rate">Calificar a %1$s</string>
+    <string name="closing_go_exchanges">Ir a Intercambios</string>
+    <string name="closing_saved_title">Cierre guardado</string>
+    <string name="closing_saved_body">Estás sin conexión, pero verificamos el código de %1$s en tu teléfono. Se enviará solo cuando vuelvas a tener conexión.</string>
+    <string name="closing_failed_title">No pudimos registrar el cierre</string>
+    <string name="closing_failed_body">Tu confirmación no llegó a Mink\'a. Revisa tu conexión y vuelve a intentarlo, o escríbele a %1$s para coordinar.</string>
+    <string name="closing_retry">Reintentar</string>
+    <string name="closing_write_to">Escribir a %1$s</string>
+    <string name="closing_needs_connection">Sin conexión. Con el código escrito, uno de los dos debe estar en línea.</string>
+    <string name="closing_unavailable_title">Este intercambio ya no se puede cerrar</string>
+    <string name="closing_unavailable_body">Vuelve al hilo para ver en qué quedó.</string>
+    <string name="thread_close_status">Ver el cierre</string>
+    <string name="exchanges_row_pending_send">Pendiente de enviar</string>
+    <string name="exchanges_row_close_failed">Cierre no registrado</string>
+
+    <!-- Rating, 6.17, 6.46, 6.47 (findings 18, 37). -->
+    <string name="rate_title">¿Cómo te fue con %1$s?</string>
+    <string name="rate_subtitle">%1$s · %2$s</string>
+    <plurals name="rate_star">
+        <item quantity="one">%1$d estrella</item>
+        <item quantity="many">%1$d estrellas</item>
+        <item quantity="other">%1$d estrellas</item>
+    </plurals>
+    <string name="rate_stars_group">Calificación</string>
+    <string name="rate_label_1">Mal</string>
+    <string name="rate_label_2">Regular</string>
+    <string name="rate_label_3">Bien</string>
+    <string name="rate_label_4">Muy bien</string>
+    <string name="rate_label_5">Excelente</string>
+    <string name="rate_error">Elige de 1 a 5 estrellas</string>
+    <string name="rate_comment_label">Comentario (máx. 200)</string>
+    <string name="rate_comment_hint">Cuenta cómo fue el encuentro</string>
+    <string name="rate_comment_count">%1$d / %2$d</string>
+    <string name="rate_send">Enviar calificación</string>
+    <string name="rate_later">Más tarde</string>
+    <string name="rate_sent">Calificación enviada</string>
+
+    <!-- Reviews, 11.04 and 11.13 (finding 35, D9, E6). -->
+    <string name="reviews_title">Reseñas de %1$s</string>
+    <plurals name="reviews_count">
+        <item quantity="one">%1$d reseña</item>
+        <item quantity="many">%1$d reseñas</item>
+        <item quantity="other">%1$d reseñas</item>
+    </plurals>
+    <string name="reviews_out_of_five">%1$d de 5</string>
+    <string name="reviews_average_description">Promedio %1$s de 5</string>
+    <plurals name="reviews_bar_description">
+        <item quantity="one">%1$d estrella: %2$d</item>
+        <item quantity="many">%1$d estrellas: %2$d</item>
+        <item quantity="other">%1$d estrellas: %2$d</item>
+    </plurals>
+    <string name="reviews_no_average">El promedio aparece desde 3 reseñas.</string>
+    <string name="reviews_empty_title">Aún no hay reseñas</string>
+    <string name="reviews_empty_body">%1$s recibirá reseñas cuando cierre sus primeros intercambios.</string>
+    <string name="reviews_today">hoy</string>
+    <string name="reviews_yesterday">ayer</string>
+    <plurals name="reviews_days_ago">
+        <item quantity="one">hace %1$d día</item>
+        <item quantity="many">hace %1$d días</item>
+        <item quantity="other">hace %1$d días</item>
+    </plurals>
+    <plurals name="reviews_weeks_ago">
+        <item quantity="one">hace %1$d semana</item>
+        <item quantity="many">hace %1$d semanas</item>
+        <item quantity="other">hace %1$d semanas</item>
+    </plurals>
+    <plurals name="reviews_months_ago">
+        <item quantity="one">hace %1$d mes</item>
+        <item quantity="many">hace %1$d meses</item>
+        <item quantity="other">hace %1$d meses</item>
+    </plurals>
+</resources>

@@ -23,19 +23,53 @@ enum class Condition {
     USED,
 }
 
-/** Visibility of a published listing: 4.03 and 11.05 pause and resume it; drafts are [SavedDraft]s. */
+/**
+ * Visibility of a published listing: 4.03 and 11.05 pause and resume it; drafts are [SavedDraft]s. An accepted
+ * exchange makes it [RESERVED] ("Reservada", 4.02) and a completed one [TRADED] (4.05); only the exchanges
+ * service moves a listing into or out of those two.
+ */
 enum class ListingStatus {
     ACTIVE,
     PAUSED,
+    RESERVED,
+    TRADED,
 }
 
-/** The person who published a listing, as 4.01 and 11.02 show them (no rating or badge before phase 4). */
+/**
+ * What other people said about someone (D9): [reviewCount] revealed reviews and [exchangeCount] completed
+ * exchanges. [average] (1 to 5) only exists from [MIN_REVIEWS_FOR_AVERAGE] reviews; below that the UI reads
+ * "Sin reseñas aún" and filters by rating keep the person.
+ */
+data class Reputation(
+    val reviewCount: Int = 0,
+    val average: Double? = null,
+    val exchangeCount: Int = 0,
+) {
+    /** Whether an average can be shown and compared. */
+    val isRated: Boolean get() = average != null
+
+    companion object {
+        const val MIN_REVIEWS_FOR_AVERAGE = 3
+
+        val None = Reputation()
+
+        /** Builds a reputation from the revealed star ratings, hiding the average under three reviews. */
+        fun of(stars: List<Int>, exchangeCount: Int): Reputation = Reputation(
+            reviewCount = stars.size,
+            average = if (stars.size >= MIN_REVIEWS_FOR_AVERAGE) stars.average() else null,
+            exchangeCount = exchangeCount,
+        )
+    }
+}
+
+/** The person who published a listing, as 4.01 and 11.02 show them, with their [reputation] (finding 8). */
 data class OwnerSummary(
     val id: String,
     val name: String,
     val district: String,
     /** Null when the account has no known creation date; the profile then omits "Miembro desde". */
     val memberSince: Instant? = null,
+    val reputation: Reputation = Reputation.None,
 )
 
 /**

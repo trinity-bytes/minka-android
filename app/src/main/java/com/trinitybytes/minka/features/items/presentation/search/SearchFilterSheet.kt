@@ -32,6 +32,7 @@ import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.Condition
 import com.trinitybytes.minka.features.items.domain.SearchSort
 import com.trinitybytes.minka.features.items.presentation.component.formatDistance
+import com.trinitybytes.minka.features.items.presentation.component.formatRating
 import com.trinitybytes.minka.features.items.presentation.component.labelRes
 
 /** What the sheet can change; each call edits the draft that "Ver N resultados" applies. */
@@ -39,6 +40,7 @@ internal class FilterSheetActions(
     val onDistance: (Double?) -> Unit = {},
     val onCondition: (Condition?) -> Unit = {},
     val onSort: (SearchSort) -> Unit = {},
+    val onMinRating: (Double?) -> Unit = {},
     val onClear: () -> Unit = {},
     val onApply: () -> Unit = {},
     val onDismiss: () -> Unit = {},
@@ -53,11 +55,12 @@ private val SearchSort.labelRes: Int
     get() = when (this) {
         SearchSort.NEAREST -> R.string.search_sort_nearest
         SearchSort.NEWEST -> R.string.search_sort_newest
+        SearchSort.BEST_RATED -> R.string.search_sort_best_rated
     }
 
 /**
- * Figma 3.07: distance slider (500 m to 10 km, the end meaning no limit), "Estado mínimo" and "Ordenar por".
- * "Reputación mínima" and "Mejor calificado" wait for phase 4. The apply button shows how many results remain.
+ * Figma 3.07: distance slider (500 m to 10 km, the end meaning no limit), "Estado mínimo", "Reputación mínima"
+ * (single-select chips, finding 36) and "Ordenar por". The apply button shows how many results remain.
  */
 @Composable
 internal fun FilterSheet(
@@ -71,6 +74,7 @@ internal fun FilterSheet(
         ) {
             DistanceSection(sheet.draft.distanceKm, actions.onDistance)
             ConditionSection(sheet.draft.condition, actions.onCondition)
+            MinRatingSection(sheet.draft.minRating, actions.onMinRating)
             SortSection(sheet.draft.sort, actions.onSort)
             Row(horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s12)) {
                 MinkaButton(
@@ -148,6 +152,35 @@ private fun ConditionSection(condition: Condition?, onCondition: (Condition?) ->
         }
     }
 }
+
+/** "Todas", "3 o más", "4 o más", "4,5 o más": one is always selected (finding 36 replaces the star row). */
+@Composable
+private fun MinRatingSection(minRating: Double?, onMinRating: (Double?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
+        SectionLabel(stringResource(R.string.search_sheet_min_rating))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
+            verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8),
+        ) {
+            MIN_RATING_OPTIONS.forEach { option ->
+                MinkaFilterChip(
+                    label = minRatingLabel(option),
+                    selected = minRating == option,
+                    onClick = { onMinRating(option) },
+                )
+            }
+        }
+    }
+}
+
+/** "Todas" for no minimum, otherwise "4,5 o más". */
+@Composable
+internal fun minRatingLabel(minRating: Double?): String =
+    if (minRating == null) {
+        stringResource(R.string.search_min_rating_any)
+    } else {
+        stringResource(R.string.search_min_rating_at_least, formatRating(minRating).removeSuffix(",0"))
+    }
 
 @Composable
 private fun SortSection(sort: SearchSort, onSort: (SearchSort) -> Unit) {

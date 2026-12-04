@@ -1,6 +1,8 @@
 package com.trinitybytes.minka.features.items.presentation.search
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -111,23 +113,31 @@ class SearchContentTest {
         compose.onNodeWithText("Quitar filtros").assertDoesNotExist()
     }
 
-    @Test fun filterSheetShowsOnlyPhase3ControlsAndTheResultCount() {
+    @Test fun filterSheetShowsReputationChipsSortsAndTheResultCount() {
         var applied = false
+        val minimums = mutableListOf<Double?>()
         show(
             SearchUiState(
                 text = "bici",
                 stage = SearchStage.Results,
                 results = listOf(listing("one", "Bicicleta")),
-                filterSheet = FilterSheetState(draft = SearchFilters(), count = 24),
+                filterSheet = FilterSheetState(draft = SearchFilters(minRating = 4.0), count = 24),
             ),
-            SearchActions(filterSheet = FilterSheetActions(onApply = { applied = true })),
+            SearchActions(
+                filterSheet = FilterSheetActions(onApply = { applied = true }, onMinRating = { minimums += it }),
+            ),
         )
         compose.onNodeWithText("Distancia · sin límite").assertIsDisplayed()
         compose.onNodeWithText("Estado mínimo").assertIsDisplayed()
         compose.onNodeWithText("Más cerca").assertIsDisplayed()
         compose.onNodeWithText("Más reciente").assertIsDisplayed()
-        compose.onNodeWithText("Reputación mínima").assertDoesNotExist()
-        compose.onNodeWithText("Mejor calificado").assertDoesNotExist()
+        // Finding 36: single-select chips instead of a star row; "4 o más" is the draft's choice.
+        compose.onNodeWithText("Reputación mínima").assertExists()
+        compose.onNodeWithText("4 o más").assertIsSelected()
+        compose.onNodeWithText("4,5 o más").performScrollTo().performClick()
+        compose.onNodeWithText("Todas").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf(4.5, null), minimums) }
+        compose.onNodeWithText("Mejor calificado").assertExists()
         compose.onNodeWithText("Ver 24 resultados").performClick()
         compose.runOnIdle { assertEquals(true, applied) }
     }

@@ -5,6 +5,12 @@ import com.trinitybytes.minka.features.auth.application.ObserveSession
 import com.trinitybytes.minka.features.auth.domain.Session
 import com.trinitybytes.minka.features.auth.domain.SessionStore
 import com.trinitybytes.minka.features.auth.domain.User
+import com.trinitybytes.minka.features.exchanges.application.GetExchanges
+import com.trinitybytes.minka.features.exchanges.application.GetMyPendingProposal
+import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
+import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
+import com.trinitybytes.minka.features.exchanges.presentation.FakeExchangesRepository
+import com.trinitybytes.minka.features.exchanges.presentation.exchange
 import com.trinitybytes.minka.features.items.application.DeleteListing
 import com.trinitybytes.minka.features.items.application.GetListingDetail
 import com.trinitybytes.minka.features.items.application.HideListing
@@ -50,6 +56,7 @@ class ListingDetailViewModelTest {
     private var signedInId: String? = "viewer"
 
     private val repository = RecordingItemsRepository(calls, results)
+    private val exchanges = FakeExchangesRepository()
 
     private val sessions = object : SessionStore {
         override val session get() = flowOf(signedInId?.let { Session("token", User(it, "Ana", "ana@x.pe")) })
@@ -81,11 +88,82 @@ class ListingDetailViewModelTest {
         hideListing = HideListing(repository),
         undoHideListing = UndoHideListing(repository),
         observeSession = ObserveSession(sessions),
+        getMyPendingProposal = GetMyPendingProposal(exchanges),
+        getExchanges = GetExchanges(exchanges),
     )
 
     @Before fun setup() = Dispatchers.setMain(dispatcher)
 
     @After fun tearDown() = Dispatchers.resetMain()
+
+    @Test fun `a visitor proposes on an active listing (4_01)`() = runTest(dispatcher) {
+        results["detail"] = Outcome.Success(Loaded(listing()))
+        val viewModel = model()
+        advanceUntilIdle()
+        assertEquals(VisitorAction.Propose, viewModel.state.value.visitorAction)
+        assertEquals(listOf("myPendingProposal:l1"), exchanges.calls)
+    }
+
+    @Test fun `a pending proposal turns the button into Ver tu propuesta (4_10)`() = runTest(dispatcher) {
+        results["detail"] = Outcome.Success(Loaded(listing()))
+        exchanges.pendingProposal = exchange("ex-1", viewerRole = ExchangeRole.PROPOSER, requestedId = "l1")
+        val viewModel = model()
+        advanceUntilIdle()
+        assertEquals("ex-1", viewModel.state.value.myProposalId)
+        assertEquals(VisitorAction.ViewProposal("ex-1"), viewModel.state.value.visitorAction)
+    }
+
+    @Test fun `the button follows a proposal sent while the detail was covered`() = runTest(dispatcher) {
+        results["detail"] = Outcome.Success(Loaded(listing()))
+        val viewModel = model()
+        advanceUntilIdle()
+        exchanges.pendingProposal = exchange("ex-2", viewerRole = ExchangeRole.PROPOSER, requestedId = "l1")
+        viewModel.refreshExchanges()
+        advanceUntilIdle()
+        assertEquals(VisitorAction.ViewProposal("ex-2"), viewModel.state.value.visitorAction)
+    }
+
+    @Test fun `a reserved listing offers similar objects instead (4_02)`() = runTest(dispatcher) {
+        results["detail"] = Outcome.Success(Loaded(listing(status = ListingStatus.RESERVED)))
+        val viewModel = model()
+        advanceUntilIdle()
+        assertEquals(DetailPhase.Loaded, viewModel.state.value.phase)
+        assertEquals(VisitorAction.FindSimilar, viewModel.state.value.visitorAction)
+    }
+
+    @Test fun `someone else's traded listing is 4_05`() = runTest(dispatcher) {
+        results["detail"] = Outcome.Success(Loaded(listing(status = ListingStatus.TRADED)))
+        val viewModel = model()
+        advanceUntilIdle()
+        assertEquals(DetailPhase.Unavailable, viewModel.state.value.phase)
+    }
+
+    @Test fun `a paused listing has no visitor action`() = runTest(dispatcher) {
+        results["detail"] = Outcome.Success(Loaded(listing(status = ListingStatus.PAUSED)))
+        val viewModel = model()
+        advanceUntilIdle()
+        assertEquals(null, viewModel.state.value.visitorAction)
+    }
+
+    @Test fun `the owner sees the proposals waiting for this listing (4_03)`() = runTest(dispatcher) {
+        results["detail"] = Outcome.Success(Loaded(listing(ownerId = "viewer")))
+        exchanges.exchanges += exchange("waiting", requestedId = "l1")
+        exchanges.exchanges += exchange("other-listing", requestedId = "l2")
+        exchanges.exchanges += exchange("answered", ExchangeStatus.COORDINATING, requestedId = "l1")
+        exchanges.exchanges += exchange("mine", viewerRole = ExchangeRole.PROPOSER, requestedId = "l1")
+        val viewModel = model()
+        advanceUntilIdle()
+        assertEquals(listOf("waiting"), viewModel.state.value.receivedProposals.map { it.id })
+        assertEquals(null, viewModel.state.value.visitorAction)
+        assertTrue(viewModel.state.value.showsOwnerToolbar)
+    }
+
+    @Test fun `the owner's reserved listing has no pause or delete toolbar`() = runTest(dispatcher) {
+        results["detail"] = Outcome.Success(Loaded(listing(ownerId = "viewer", status = ListingStatus.RESERVED)))
+        val viewModel = model()
+        advanceUntilIdle()
+        assertEquals(false, viewModel.state.value.showsOwnerToolbar)
+    }
 
     @Test fun `starts loading and then shows someone else's listing`() = runTest(dispatcher) {
         results["detail"] = Outcome.Success(Loaded(listing()))

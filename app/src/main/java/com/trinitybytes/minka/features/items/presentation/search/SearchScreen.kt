@@ -76,6 +76,7 @@ fun SearchScreen(
                 onDistance = viewModel::setDraftDistance,
                 onCondition = viewModel::setDraftCondition,
                 onSort = viewModel::setDraftSort,
+                onMinRating = viewModel::setDraftMinRating,
                 onClear = viewModel::clearDraft,
                 onApply = viewModel::applyFilters,
                 onDismiss = viewModel::closeFilters,

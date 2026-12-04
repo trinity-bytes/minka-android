@@ -18,4 +18,13 @@ interface ShellNavigator {
 
     /** Opens Publicar full screen, resuming [draftId] when given (Perfil › Mis publicaciones). */
     fun publish(draftId: String? = null)
+
+    /** Replaces the top of the selected tab's back stack with [key] (6.03 replaces 6.01). */
+    fun replace(key: NavKey)
+
+    /**
+     * Switches to Intercambios with its back stack reset to the list plus [above] when given, so back lands on
+     * the list ("Ir al intercambio" in 6.03), and hands [request] to the list (6.26, 6.27).
+     */
+    fun showExchanges(request: ExchangesRequest? = null, above: NavKey? = null)
 }
