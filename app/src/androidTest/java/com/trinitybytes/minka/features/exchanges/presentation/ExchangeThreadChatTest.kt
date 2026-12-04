@@ -3,7 +3,13 @@ package com.trinitybytes.minka.features.exchanges.presentation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -20,6 +26,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.trinitybytes.minka.core.designsystem.motion.LocalReducedMotion
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 import com.trinitybytes.minka.features.exchanges.domain.DeliveryState
 import com.trinitybytes.minka.features.exchanges.domain.Exchange
@@ -35,6 +42,7 @@ import com.trinitybytes.minka.features.exchanges.presentation.thread.ExchangeThr
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ThreadActions
 import com.trinitybytes.minka.features.exchanges.presentation.thread.ThreadUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -60,6 +68,29 @@ class ExchangeThreadChatTest {
 
     private fun coordinating(meeting: Meeting? = null): Exchange =
         exchange("ex", ExchangeStatus.COORDINATING).copy(meeting = meeting)
+
+    @Test fun aNewDaysDividerFadesInWithTheFirstMessage() {
+        val yesterday = chat.first().copy(sentAt = chat.first().sentAt.minusSeconds(86_400))
+        var messages by mutableStateOf(listOf<Message>(yesterday))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            MinkaTheme {
+                CompositionLocalProvider(LocalReducedMotion provides false) {
+                    ExchangeThreadContent(threadState(coordinating(), messages), ThreadActions(), SnackbarHostState(), SampleZone)
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(500)
+        compose.onAllNodesWithText("Hoy").assertCountEquals(0)
+        messages = listOf(yesterday, chat.last())
+        compose.mainClock.advanceTimeBy(48)
+        val today = compose.onNodeWithText("Hoy")
+        fun pixels() = today.captureToImage().toPixelMap().buffer.contentHashCode()
+        val entering = pixels()
+        compose.mainClock.advanceTimeBy(500)
+        assertNotEquals("the inserted divider must not appear fully drawn immediately", entering, pixels())
+        today.assertIsDisplayed()
+    }
 
     @Test fun theChatShowsTheDayReadAndTheStepChips() {
         var drafted = ""
