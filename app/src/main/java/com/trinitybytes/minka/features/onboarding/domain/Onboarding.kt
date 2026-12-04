@@ -28,6 +28,13 @@ enum class SetupStep {
 
     /** 1.21. */
     AllSet,
+    ;
+
+    /** The step after this one, or null after "Todo listo". */
+    fun next(): SetupStep? = entries.getOrNull(ordinal + 1)
+
+    /** The step before this one, or null at the district, where the setup starts. */
+    fun previous(): SetupStep? = entries.getOrNull(ordinal - 1)
 }
 
 /** How far [userId] got with the profile setup. Kept on the device next to the session (S4). */

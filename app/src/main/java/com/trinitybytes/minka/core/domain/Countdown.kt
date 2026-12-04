@@ -14,3 +14,6 @@ fun countdown(deadlineMillis: Long, clock: Clock): Flow<Long> = flow {
         delay(1_000)
     }
 }
+
+/** `m:ss`, as in the 1.08 dialog ("Vuelve a intentarlo en 14:59"). */
+fun formatCountdown(seconds: Long): String = "%d:%02d".format(seconds / 60, seconds % 60)

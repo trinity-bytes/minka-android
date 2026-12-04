@@ -4,7 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trinitybytes.minka.core.domain.Outcome
-import com.trinitybytes.minka.core.domain.countdown
+import com.trinitybytes.minka.core.domain.SavedCountdown
 import com.trinitybytes.minka.features.auth.application.GetGoogleAccounts
 import com.trinitybytes.minka.features.auth.application.SignIn
 import com.trinitybytes.minka.features.auth.application.SignInWithGoogle
@@ -16,8 +16,6 @@ import com.trinitybytes.minka.features.auth.domain.contactKindOf
 import com.trinitybytes.minka.features.auth.domain.PendingSetupResolver
 import com.trinitybytes.minka.features.onboarding.domain.SetupStep
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,9 +69,6 @@ data class SignInUiState(
     val canSubmit: Boolean get() = !isLoading && contact.isNotBlank() && password.isNotEmpty()
 }
 
-/** `m:ss`, as in the 1.08 dialog ("Vuelve a intentarlo en 14:59"). */
-fun formatCountdown(seconds: Long): String = "%d:%02d".format(seconds / 60, seconds % 60)
-
 private const val KEY_CONTACT = "signin_contact"
 private const val KEY_LOCK_DEADLINE = "signin_lock_deadline"
 
@@ -100,13 +95,16 @@ class SignInViewModel @Inject constructor(
     val events: Flow<SignInEvent> = _events.receiveAsFlow()
 
     private var started = false
-    private var countdown: Job? = null
+    private val lockCountdown = SavedCountdown(viewModelScope, clock, savedStateHandle, KEY_LOCK_DEADLINE) { left ->
+        _lockSecondsLeft.value = left.takeIf { it > 0 }
+        _uiState.update { it.copy(isLocked = left > 0) }
+    }
 
     /** What "Reintentar" (1.22) sends again, with what the form holds when it is tapped. */
     private var retryAction: RetryAction? = null
 
     init {
-        savedStateHandle.get<Long>(KEY_LOCK_DEADLINE)?.let(::runLock)
+        lockCountdown.resume()
     }
 
     /** Called once per screen; with [withGoogle] the account sheet opens right away. */
@@ -164,8 +162,7 @@ class SignInViewModel @Inject constructor(
     }
 
     fun dismissLock() {
-        countdown?.cancel()
-        savedStateHandle.remove<Long>(KEY_LOCK_DEADLINE)
+        lockCountdown.cancel()
         _lockSecondsLeft.value = null
         _uiState.update { it.copy(isLocked = false) }
     }
@@ -214,22 +211,7 @@ class SignInViewModel @Inject constructor(
     }
 
     /** 1.08: the dialog counts down every second and closes when the lock ends. */
-    private fun startLock(seconds: Long) {
-        val deadline = clock.millis() + seconds.coerceAtLeast(0) * 1_000L
-        savedStateHandle[KEY_LOCK_DEADLINE] = deadline
-        runLock(deadline)
-    }
-
-    private fun runLock(deadline: Long) {
-        countdown?.cancel()
-        countdown = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            countdown(deadline, clock).collect { left ->
-                _lockSecondsLeft.value = left.takeIf { it > 0 }
-                _uiState.update { it.copy(isLocked = left > 0) }
-                if (left == 0L) savedStateHandle.remove<Long>(KEY_LOCK_DEADLINE)
-            }
-        }
-    }
+    private fun startLock(seconds: Long) = lockCountdown.start(seconds)
 
     private fun contactError(value: String) = if (contactKindOf(value) == null) SignInFieldError.InvalidContact else null
 

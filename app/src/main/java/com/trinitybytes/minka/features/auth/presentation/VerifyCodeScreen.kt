@@ -45,6 +45,7 @@ import com.trinitybytes.minka.core.designsystem.component.formColumnWidth
 import com.trinitybytes.minka.core.designsystem.component.MinkaTopAppBar
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
+import com.trinitybytes.minka.core.domain.formatCountdown
 
 /**
  * Figma 1.14–1.15. [onVerified] continues the onboarding once the session is saved; back returns
