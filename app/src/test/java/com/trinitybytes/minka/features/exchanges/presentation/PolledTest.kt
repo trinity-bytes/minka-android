@@ -75,4 +75,13 @@ class PolledTest {
         assertSame(fetched, fetched.overlay(null))
         assertSame(fetched, fetched.overlay(exchange("other").copy(updatedAt = recorded.updatedAt)))
     }
+
+    @Test fun `a fetched exchange with the same updatedAt replaces the recorded one`() {
+        // Blocking does not bump updatedAt, so a poll after "cancel, then block" carries the block at the same time.
+        val recorded = exchange("ex", status = ExchangeStatus.CANCELLED)
+        val fetched = recorded.copy(blockedByViewer = true)
+        val shown = fetched.overlay(recorded)
+        assertSame(fetched, shown)
+        assertEquals(true, shown.blockedByViewer)
+    }
 }

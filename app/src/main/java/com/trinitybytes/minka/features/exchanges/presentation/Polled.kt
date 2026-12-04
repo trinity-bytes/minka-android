@@ -41,7 +41,8 @@ private fun <T> Polled<T>.after(result: ExchangesOutcome<Loaded<T>>): Polled<T> 
 
 /**
  * The one rule for a local result over a fetched one: the exchange as an action answered it stands until a poll
- * brings a version that is newer.
+ * brings the same or a newer version: an equal `updatedAt` means the server already holds it (and may add flags
+ * that do not bump it, such as a block).
  */
 fun Exchange.overlay(recorded: Exchange?): Exchange =
-    if (recorded != null && recorded.id == id && !recorded.updatedAt.isBefore(updatedAt)) recorded else this
+    if (recorded != null && recorded.id == id && recorded.updatedAt.isAfter(updatedAt)) recorded else this
