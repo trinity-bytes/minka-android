@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +39,7 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaButton
 import com.trinitybytes.minka.core.designsystem.component.MinkaErrorState
 import com.trinitybytes.minka.core.designsystem.component.MinkaExpressiveShapes
 import com.trinitybytes.minka.core.designsystem.component.MinkaFilterChip
+import com.trinitybytes.minka.core.designsystem.motion.MinkaBone
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
@@ -157,11 +157,11 @@ internal fun ResultsSkeleton(modifier: Modifier = Modifier) {
     ) {
         repeat(SKELETON_ROWS) {
             Row(horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s16)) {
-                Bone(Modifier.size(72.dp), MaterialTheme.shapes.large)
+                MinkaBone(Modifier.size(72.dp), MaterialTheme.shapes.large)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
-                    Bone(Modifier.fillMaxWidth().height(16.dp))
-                    Bone(Modifier.fillMaxWidth(0.7f).height(12.dp))
-                    Bone(Modifier.fillMaxWidth(0.35f).height(20.dp))
+                    MinkaBone(Modifier.fillMaxWidth().height(16.dp), MinkaShapes.full)
+                    MinkaBone(Modifier.fillMaxWidth(0.7f).height(12.dp), MinkaShapes.full)
+                    MinkaBone(Modifier.fillMaxWidth(0.35f).height(20.dp), MinkaShapes.full)
                 }
             }
         }
@@ -169,11 +169,6 @@ internal fun ResultsSkeleton(modifier: Modifier = Modifier) {
 }
 
 private const val SKELETON_ROWS = 6
-
-@Composable
-private fun Bone(modifier: Modifier, shape: Shape = MinkaShapes.full) {
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape))
-}
 
 /**
  * Figma 3.04. The primary action is "Quitar filtros" (audit finding 12) and only appears when a filter is

@@ -1,6 +1,7 @@
 package com.trinitybytes.minka.core.designsystem.component
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.trinitybytes.minka.core.designsystem.motion.minkaPressScale
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
@@ -39,15 +42,18 @@ fun MinkaFilterChip(
     enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
         modifier = modifier
             .height(32.dp)
+            .minkaPressScale(interactionSource)
             .semantics {
                 this.selected = selected
                 role = Role.Checkbox
             },
         enabled = enabled,
+        interactionSource = interactionSource,
         shape = MinkaShapes.full,
         color = if (selected) scheme.inverseSurface else MinkaTheme.colors.raised,
         contentColor = if (selected) scheme.inverseOnSurface else scheme.onSurfaceVariant,

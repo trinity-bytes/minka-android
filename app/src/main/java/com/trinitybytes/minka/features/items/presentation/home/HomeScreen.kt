@@ -59,6 +59,7 @@ import com.trinitybytes.minka.core.designsystem.component.MinkaMessageEffect
 import com.trinitybytes.minka.core.designsystem.component.MinkaSnackbarHost
 import com.trinitybytes.minka.core.designsystem.component.MinkaSticker
 import com.trinitybytes.minka.core.designsystem.component.isExpandedWidth
+import com.trinitybytes.minka.core.designsystem.motion.MinkaBone
 import com.trinitybytes.minka.core.designsystem.theme.MinkaShapes
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
@@ -257,30 +258,25 @@ private fun HomeHeader(
 private fun SkeletonHeader() {
     Column(verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Bone(Modifier.width(96.dp).height(28.dp))
-            Bone(Modifier.size(32.dp))
+            MinkaBone(Modifier.width(96.dp).height(28.dp))
+            MinkaBone(Modifier.size(32.dp))
         }
-        Bone(Modifier.width(200.dp).height(36.dp))
-        Bone(Modifier.fillMaxWidth().height(56.dp))
+        MinkaBone(Modifier.width(200.dp).height(36.dp))
+        MinkaBone(Modifier.fillMaxWidth().height(56.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
-            listOf(56, 72, 64, 72).forEach { Bone(Modifier.width(it.dp).height(32.dp)) }
+            listOf(56, 72, 64, 72).forEach { MinkaBone(Modifier.width(it.dp).height(32.dp)) }
         }
-        Bone(Modifier.width(140.dp).height(24.dp))
+        MinkaBone(Modifier.width(140.dp).height(24.dp))
     }
-}
-
-@Composable
-private fun Bone(modifier: Modifier) {
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium))
 }
 
 @Composable
 private fun SkeletonCard() {
     Column(Modifier.fillMaxWidth().height(226.dp), verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
-        Bone(Modifier.fillMaxWidth().height(140.dp))
-        Bone(Modifier.fillMaxWidth().height(20.dp))
-        Bone(Modifier.fillMaxWidth(.7f).height(16.dp))
-        Bone(Modifier.fillMaxWidth(.5f).height(24.dp))
+        MinkaBone(Modifier.fillMaxWidth().height(140.dp))
+        MinkaBone(Modifier.fillMaxWidth().height(20.dp))
+        MinkaBone(Modifier.fillMaxWidth(.7f).height(16.dp))
+        MinkaBone(Modifier.fillMaxWidth(.5f).height(24.dp))
     }
 }
 

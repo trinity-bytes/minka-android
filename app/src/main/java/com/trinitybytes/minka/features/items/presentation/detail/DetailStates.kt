@@ -1,6 +1,5 @@
 package com.trinitybytes.minka.features.items.presentation.detail
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.trinitybytes.minka.R
 import com.trinitybytes.minka.core.designsystem.component.MinkaButton
 import com.trinitybytes.minka.core.designsystem.component.MinkaButtonSize
+import com.trinitybytes.minka.core.designsystem.motion.MinkaBone
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.features.items.domain.ListingStatus
 
@@ -81,13 +81,15 @@ private fun ToolbarItem(icon: ImageVector, label: String, enabled: Boolean, onCl
     }
 }
 
+private val BoneShape = RoundedCornerShape(12.dp)
+
 /** Figma 4.06: bones shaped like the photo and the text blocks, with the back arrow already usable. */
 @Composable
 fun DetailSkeleton(onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
     val loading = stringResource(R.string.detail_loading)
     Column(modifier.fillMaxSize().statusBarsPadding().semantics { contentDescription = loading }) {
         Box(Modifier.fillMaxWidth().height(320.dp)) {
-            Bone(
+            MinkaBone(
                 Modifier.fillMaxSize(),
                 RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
             )
@@ -102,25 +104,20 @@ fun DetailSkeleton(onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
             }
         }
         Column(Modifier.padding(MinkaSpacing.s16), verticalArrangement = Arrangement.spacedBy(MinkaSpacing.s16)) {
-            Bone(Modifier.width(300.dp).height(28.dp))
-            Bone(Modifier.width(200.dp).height(14.dp))
+            MinkaBone(Modifier.width(300.dp).height(28.dp), BoneShape)
+            MinkaBone(Modifier.width(200.dp).height(14.dp), BoneShape)
             Row(horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
-                Bone(Modifier.width(100.dp).height(32.dp))
-                Bone(Modifier.width(88.dp).height(32.dp))
+                MinkaBone(Modifier.width(100.dp).height(32.dp), BoneShape)
+                MinkaBone(Modifier.width(88.dp).height(32.dp), BoneShape)
             }
-            Bone(Modifier.fillMaxWidth().height(88.dp))
-            Bone(Modifier.width(120.dp).height(16.dp))
+            MinkaBone(Modifier.fillMaxWidth().height(88.dp), BoneShape)
+            MinkaBone(Modifier.width(120.dp).height(16.dp), BoneShape)
             Row(horizontalArrangement = Arrangement.spacedBy(MinkaSpacing.s8)) {
-                Bone(Modifier.width(72.dp).height(32.dp))
-                Bone(Modifier.width(120.dp).height(32.dp))
+                MinkaBone(Modifier.width(72.dp).height(32.dp), BoneShape)
+                MinkaBone(Modifier.width(120.dp).height(32.dp), BoneShape)
             }
         }
     }
-}
-
-@Composable
-private fun Bone(modifier: Modifier, shape: RoundedCornerShape = RoundedCornerShape(12.dp)) {
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape))
 }
 
 /** Figma 4.05: the listing is gone; the way out is to look at similar objects nearby. */

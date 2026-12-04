@@ -1,6 +1,7 @@
 package com.trinitybytes.minka.core.designsystem.component
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.trinitybytes.minka.R
+import com.trinitybytes.minka.core.designsystem.motion.minkaEffectsSpec
 import com.trinitybytes.minka.core.designsystem.theme.MinkaSpacing
 import com.trinitybytes.minka.core.designsystem.theme.MinkaTheme
 
@@ -44,7 +46,9 @@ private const val SEGMENTS = 4
 /** Four segments plus an icon and a label, under the password field. */
 @Composable
 fun MinkaStrengthMeter(level: StrengthLevel, modifier: Modifier = Modifier) {
-    val color = level.color()
+    val color = animateColorAsState(level.color(), minkaEffectsSpec(), label = "strength").value
+    val unfilled = MaterialTheme.colorScheme.outlineVariant
+    val effects = minkaEffectsSpec<Color>()
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -56,7 +60,11 @@ fun MinkaStrengthMeter(level: StrengthLevel, modifier: Modifier = Modifier) {
                     .weight(1f)
                     .height(6.dp)
                     .background(
-                        color = if (index < level.filledSegments) color else MaterialTheme.colorScheme.outlineVariant,
+                        color = animateColorAsState(
+                            targetValue = if (index < level.filledSegments) color else unfilled,
+                            animationSpec = effects,
+                            label = "segment$index",
+                        ).value,
                         shape = RoundedCornerShape(3.dp),
                     ),
             )
