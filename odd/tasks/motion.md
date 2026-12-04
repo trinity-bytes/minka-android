@@ -17,10 +17,10 @@ Branch: `feat/motion` (from `develop` c9c9b35). Delivery: `ask-on-risk`; work-un
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S2, S6 | delegated (context backstop; others depend on it) | pending | |
-| T2 | S3, S6 | delegated, parallel worktree | pending | |
-| T3 | S4, S6 | delegated, parallel worktree | pending | |
-| T4 | S5, S6 | delegated, parallel worktree | pending | |
+| T1 | S2, S6 | delegated (context backstop; others depend on it) | done; unit green; core connected 45/0 | 859445b |
+| T2 | S3, S6 | delegated, parallel worktree `motion-nav` | running | |
+| T3 | S4, S6 | delegated, parallel worktree `motion-exchanges` | running | |
+| T4 | S5, S6 | delegated, parallel worktree `motion-items` | running | |
 | T5 | S7 | parent seam check, emulator recordings, review-animations pass | pending | |
 
 ## Log
@@ -28,3 +28,4 @@ Branch: `feat/motion` (from `develop` c9c9b35). Delivery: `ask-on-risk`; work-un
 - **L1 (2026-12-04, user):** "luego quiero que imolementes animsciomes, usa insoiration garden para budcar regmferencias de animsciones aora los com0onentes"
 - **L2 (2026-12-04, user):** "si, ademas no te quedes solo con 'imolementar animaciones'  asegurate de que esten bien imoemmentsdas, que tengan sentido y se vean profesionales. asi como las transiciones entre pantallas. y si terminas todo eso vuelve a realizar oasadas de revision al codifo del proyecto"
 - **L3 — Plan.** Audit found almost no motion today and one wrong transition (tab switch plays push). Parent adjustments to the audit: buttons keep M3 Expressive press instead of a custom scale; shared-element scaffolding lives in the motion system so navigation (U2) and items (U4) don't edit the same files. Garden pages fetched for principles (audit "Garden references"). U1 first, then U2–U4 in parallel worktrees.
+- **L4 — T1 committed** (859445b). Motion package `core/designsystem/motion/` (MinkaMotion tokens, minkaSpatialSpec/minkaEffectsSpec returning snap when reduced, LocalReducedMotion from ANIMATOR_DURATION_SCALE via ContentObserver, fadeThrough, minkaPressScale, minkaRiseIn, MinkaBone, MinkaSharedScope/LocalMinkaSharedScope/minkaSharedPhoto, tabularNumerals). MinkaButton uses `ButtonDefaults.shapes()`; nav badge pop + vertical number cross-fade; PublishResultPages badge fixed; three Bones replaced. Core connected 45/0 (19 new). Left to T4: PagerDots, FiltersButton count. T2–T4 launched in parallel worktrees off 859445b; full connected suite at the seam (MinkaButton change touches every screen).
