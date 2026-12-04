@@ -2,8 +2,14 @@ package com.trinitybytes.minka.features.items.presentation.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.features.auth.application.ObserveSession
+import com.trinitybytes.minka.features.exchanges.application.GetExchanges
+import com.trinitybytes.minka.features.exchanges.application.GetMyPendingProposal
+import com.trinitybytes.minka.features.exchanges.domain.Exchange
+import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
+import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
 import com.trinitybytes.minka.features.items.application.DeleteListing
 import com.trinitybytes.minka.features.items.application.GetListingDetail
 import com.trinitybytes.minka.features.items.application.HideListing
@@ -13,11 +19,6 @@ import com.trinitybytes.minka.features.items.application.UndoHideListing
 import com.trinitybytes.minka.features.items.domain.ItemsError
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingStatus
-import com.trinitybytes.minka.features.exchanges.application.GetExchanges
-import com.trinitybytes.minka.features.exchanges.application.GetMyPendingProposal
-import com.trinitybytes.minka.features.exchanges.domain.Exchange
-import com.trinitybytes.minka.features.exchanges.domain.ExchangeRole
-import com.trinitybytes.minka.features.exchanges.domain.ExchangeStatus
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject

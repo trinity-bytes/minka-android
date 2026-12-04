@@ -3,7 +3,9 @@ package com.trinitybytes.minka.features.profile.presentation
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
+import com.trinitybytes.minka.core.presentation.getEnum
 import com.trinitybytes.minka.features.items.application.DeleteListing
 import com.trinitybytes.minka.features.items.application.GetMyDrafts
 import com.trinitybytes.minka.features.items.application.GetMyListings
@@ -13,7 +15,6 @@ import com.trinitybytes.minka.features.items.domain.ItemsError
 import com.trinitybytes.minka.features.items.domain.ItemsOutcome
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingStatus
-import com.trinitybytes.minka.features.items.domain.Loaded
 import com.trinitybytes.minka.features.items.domain.SavedDraft
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -78,10 +79,8 @@ class MyListingsViewModel @Inject constructor(
         refresh()
     }
 
-    private fun savedFilter(): MyListingsFilter {
-        val name = savedState.get<String>(FILTER_KEY)
-        return MyListingsFilter.entries.firstOrNull { it.name == name } ?: MyListingsFilter.ACTIVE
-    }
+    private fun savedFilter(): MyListingsFilter =
+        savedState.getEnum<MyListingsFilter>(FILTER_KEY) ?: MyListingsFilter.ACTIVE
 
     fun selectFilter(filter: MyListingsFilter) {
         savedState[FILTER_KEY] = filter.name

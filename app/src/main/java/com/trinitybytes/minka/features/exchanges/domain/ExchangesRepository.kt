@@ -1,7 +1,7 @@
 package com.trinitybytes.minka.features.exchanges.domain
 
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
-import com.trinitybytes.minka.features.items.domain.Loaded
 import java.time.Instant
 
 sealed interface ExchangesError {

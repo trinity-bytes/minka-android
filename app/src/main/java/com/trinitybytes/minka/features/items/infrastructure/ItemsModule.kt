@@ -5,10 +5,9 @@ import androidx.room.Room
 import com.trinitybytes.minka.core.database.ItemsDatabase
 import com.trinitybytes.minka.core.network.MockRoute
 import com.trinitybytes.minka.core.network.MockSessions
-import com.trinitybytes.minka.core.network.MockUserNames
 import com.trinitybytes.minka.core.network.MockStorage
+import com.trinitybytes.minka.core.network.MockUserNames
 import com.trinitybytes.minka.features.items.domain.ItemsRepository
-import com.trinitybytes.minka.features.onboarding.infrastructure.MockProfileServer
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -36,9 +35,6 @@ abstract class ItemsModule {
         @Singleton
         fun provideItemsDatabase(@ApplicationContext context: Context): ItemsDatabase =
             Room.databaseBuilder(context, ItemsDatabase::class.java, DATABASE_NAME).build()
-
-        @Provides
-        fun provideViewerProfiles(server: MockProfileServer): ViewerProfiles = ViewerProfiles(server::profileOf)
 
         @Provides
         @Singleton

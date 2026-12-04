@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.features.exchanges.infrastructure
 
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.core.network.ApiError
 import com.trinitybytes.minka.core.network.ktorCall
@@ -21,7 +22,6 @@ import com.trinitybytes.minka.features.exchanges.domain.PendingClose
 import com.trinitybytes.minka.features.exchanges.domain.Rating
 import com.trinitybytes.minka.features.exchanges.domain.Reviews
 import com.trinitybytes.minka.features.exchanges.domain.SafePoint
-import com.trinitybytes.minka.features.items.domain.Loaded
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder

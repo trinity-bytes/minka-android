@@ -32,9 +32,3 @@ data class Feed(
     /** Active listings in the categories the viewer chose as interests, newest first. */
     val byInterest: List<Listing>,
 )
-
-/** A [value] and whether it was read from the device cache because the network was unavailable (Figma 2.05). */
-data class Loaded<out T>(
-    val value: T,
-    val fromCache: Boolean = false,
-)

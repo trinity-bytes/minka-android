@@ -1,6 +1,6 @@
 package com.trinitybytes.minka.features.items.infrastructure
 
-import com.trinitybytes.minka.features.auth.infrastructure.DEMO_USER_ID
+import com.trinitybytes.minka.core.network.DEMO_USER_ID
 import com.trinitybytes.minka.features.items.domain.Category
 import com.trinitybytes.minka.features.items.domain.Condition
 

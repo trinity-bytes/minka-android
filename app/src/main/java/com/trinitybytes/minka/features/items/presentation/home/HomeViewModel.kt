@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trinitybytes.minka.core.designsystem.component.initialsOf
 import com.trinitybytes.minka.core.domain.Outcome
+import com.trinitybytes.minka.core.presentation.getEnum
 import com.trinitybytes.minka.features.auth.application.ObserveSession
 import com.trinitybytes.minka.features.items.application.GetFeed
 import com.trinitybytes.minka.features.items.domain.Category
@@ -54,9 +55,7 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun savedCategory(): Category? = savedState.get<String>(CATEGORY_KEY)?.let { name ->
-        Category.entries.firstOrNull { it.name == name }
-    }
+    private fun savedCategory(): Category? = savedState.getEnum<Category>(CATEGORY_KEY)
 
     /** The "Todo" chip: no category filter. */
     fun selectAll() {

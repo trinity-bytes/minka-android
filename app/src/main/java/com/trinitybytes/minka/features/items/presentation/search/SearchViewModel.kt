@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trinitybytes.minka.core.domain.Outcome
+import com.trinitybytes.minka.core.presentation.getEnum
 import com.trinitybytes.minka.features.items.application.AddRecentSearch
 import com.trinitybytes.minka.features.items.application.ClearRecentSearches
 import com.trinitybytes.minka.features.items.application.GetRecentSearches
@@ -303,17 +304,14 @@ class SearchViewModel @Inject constructor(
     private fun restore() = SearchUiState(
         text = savedState.get<String>(TEXT_KEY).orEmpty(),
         filters = SearchFilters(
-            category = savedEnum<Category>(CATEGORY_KEY),
-            condition = savedEnum<Condition>(CONDITION_KEY),
+            category = savedState.getEnum<Category>(CATEGORY_KEY),
+            condition = savedState.getEnum<Condition>(CONDITION_KEY),
             distanceKm = savedState.get<Double>(DISTANCE_KEY),
-            sort = savedEnum<SearchSort>(SORT_KEY) ?: SearchSort.NEAREST,
+            sort = savedState.getEnum<SearchSort>(SORT_KEY) ?: SearchSort.NEAREST,
             minRating = savedState.get<Double>(MIN_RATING_KEY),
         ),
-        stage = savedEnum<SearchStage>(STAGE_KEY) ?: SearchStage.Browse,
+        stage = savedState.getEnum<SearchStage>(STAGE_KEY) ?: SearchStage.Browse,
     )
-
-    private inline fun <reified E : Enum<E>> savedEnum(key: String): E? =
-        savedState.get<String>(key)?.let { name -> enumValues<E>().firstOrNull { it.name == name } }
 
     private companion object {
         const val TEXT_KEY = "search_text"

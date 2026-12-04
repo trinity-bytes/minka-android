@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.features.items.domain
 
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
 
 sealed interface ItemsError {

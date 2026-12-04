@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.features.exchanges.application
 
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.core.domain.map
 import com.trinitybytes.minka.features.exchanges.domain.CloseResult
@@ -13,7 +14,6 @@ import com.trinitybytes.minka.features.exchanges.domain.ExchangesOutcome
 import com.trinitybytes.minka.features.exchanges.domain.ExchangesRepository
 import com.trinitybytes.minka.features.exchanges.domain.Rating
 import com.trinitybytes.minka.features.exchanges.domain.needsActionCount
-import com.trinitybytes.minka.features.items.domain.Loaded
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject

@@ -8,6 +8,7 @@ import com.trinitybytes.minka.core.network.MockSessions
 import com.trinitybytes.minka.core.network.MockStorage
 import com.trinitybytes.minka.features.auth.domain.NewAccountHook
 import com.trinitybytes.minka.features.auth.domain.PendingSetupResolver
+import com.trinitybytes.minka.features.items.infrastructure.ViewerProfiles
 import com.trinitybytes.minka.features.onboarding.application.BeginOnboarding
 import com.trinitybytes.minka.features.onboarding.application.ResolveLaunch
 import com.trinitybytes.minka.features.onboarding.domain.LocationProvider
@@ -57,6 +58,10 @@ abstract class OnboardingModule {
             storage: MockStorage,
             sessions: MockSessions,
         ) = MockProfileServer(storage, sessions)
+
+        /** The items server reads the viewer's profile from the profile server, never the other way round. */
+        @Provides
+        fun provideViewerProfiles(server: MockProfileServer): ViewerProfiles = ViewerProfiles(server::profileOf)
 
         @Provides
         @ElementsIntoSet

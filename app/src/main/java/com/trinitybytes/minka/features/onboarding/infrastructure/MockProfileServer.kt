@@ -1,7 +1,6 @@
 package com.trinitybytes.minka.features.onboarding.infrastructure
 
-import com.trinitybytes.minka.features.auth.infrastructure.DEMO_USER_ID
-
+import com.trinitybytes.minka.core.network.DEMO_USER_ID
 import com.trinitybytes.minka.core.network.MockCall
 import com.trinitybytes.minka.core.network.MockDocument
 import com.trinitybytes.minka.core.network.MockReply

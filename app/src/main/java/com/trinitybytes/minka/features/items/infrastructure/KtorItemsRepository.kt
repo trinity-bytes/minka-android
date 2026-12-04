@@ -1,5 +1,6 @@
 package com.trinitybytes.minka.features.items.infrastructure
 
+import com.trinitybytes.minka.core.domain.Loaded
 import com.trinitybytes.minka.core.domain.Outcome
 import com.trinitybytes.minka.core.domain.onSuccess
 import com.trinitybytes.minka.core.network.ApiError
@@ -13,7 +14,6 @@ import com.trinitybytes.minka.features.items.domain.ItemsRepository
 import com.trinitybytes.minka.features.items.domain.Listing
 import com.trinitybytes.minka.features.items.domain.ListingDraft
 import com.trinitybytes.minka.features.items.domain.ListingStatus
-import com.trinitybytes.minka.features.items.domain.Loaded
 import com.trinitybytes.minka.features.items.domain.OwnerProfile
 import com.trinitybytes.minka.features.items.domain.SavedDraft
 import com.trinitybytes.minka.features.items.domain.SearchQuery
